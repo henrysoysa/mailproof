@@ -1,1339 +1,816 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MailProof — Email QA</title>
-  <style>
-    /* ── Tokens ──────────────────────────────────────────────── */
-    :root {
-      --brand:          #0f172a;
-      --brand-surface:  #1e293b;
-      --accent:         #6366f1;
-      --accent-hover:   #4f46e5;
-      --accent-light:   #eef2ff;
-      --success:        #10b981;
-      --success-bg:     #d1fae5;
-      --danger:         #ef4444;
-      --danger-bg:      #fee2e2;
-      --warn:           #f59e0b;
-      --warn-bg:        #fef3c7;
-      --muted:          #64748b;
-      --muted-bg:       #f1f5f9;
-      --bg:             #f8fafc;
-      --surface:        #ffffff;
-      --border:         #e2e8f0;
-      --text:           #0f172a;
-      --text-2:         #475569;
-      --text-3:         #94a3b8;
-      --sidebar-w:      260px;
-      --header-h:       56px;
-      --radius:         8px;
-      --radius-sm:      5px;
-      --shadow:         0 1px 3px rgba(0,0,0,.08), 0 1px 2px rgba(0,0,0,.04);
-      --shadow-md:      0 4px 12px rgba(0,0,0,.08);
-    }
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MailProof</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  body { margin: 0; font-family: 'IBM Plex Sans', sans-serif; background: #f5f4f1; -webkit-font-smoothing: antialiased; }
+  a { color: #4f5bd5; text-decoration: none; }
+  a:hover { color: #3a45b0; text-decoration: underline; }
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-thumb { background: rgba(0,0,0,.15); border-radius: 8px; }
 
-    /* ── Reset ───────────────────────────────────────────────── */
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: var(--bg); color: var(--text); font-size: 14px; line-height: 1.5; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
-    button { cursor: pointer; font-family: inherit; }
-    input, select, textarea { font-family: inherit; }
-    code { font-family: 'SF Mono', 'Cascadia Code', monospace; font-size: 12px; }
+  .mp-navbtn { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; border: none; background: none; cursor: pointer; font: 500 13px 'IBM Plex Sans', sans-serif; padding: 9px 12px; border-radius: 7px; }
+  .mp-tabbtn { border: none; background: none; cursor: pointer; font: 600 12.5px 'IBM Plex Sans', sans-serif; padding: 10px 4px; }
+  .mp-input { font: 500 13px 'IBM Plex Sans', sans-serif; padding: 9px 11px; border-radius: 7px; border: 1px solid rgba(24,25,32,.14); background: #fff; width: 100%; color: #181920; }
+  .mp-input::placeholder { color: rgba(24,25,32,.35); }
+  .mp-input[readonly] { background: #faf9f7; color: rgba(24,25,32,.55); cursor: default; }
+  .mp-btn-primary { border: none; cursor: pointer; font: 600 13px 'IBM Plex Sans', sans-serif; padding: 10px 18px; border-radius: 7px; background: #4f5bd5; color: #fff; }
+  .mp-btn-primary:disabled { opacity: .6; cursor: default; }
+  .mp-btn-ghost { border: 1px solid rgba(24,25,32,.14); cursor: pointer; font: 600 13px 'IBM Plex Sans', sans-serif; padding: 9px 16px; border-radius: 7px; background: #fff; color: #181920; }
+  @keyframes mp-spin { to { transform: rotate(360deg); } }
+  .mp-spin { animation: mp-spin .8s linear infinite; }
 
-    /* ── Top Header ──────────────────────────────────────────── */
-    .topbar {
-      height: var(--header-h);
-      background: var(--brand);
-      display: flex;
-      align-items: center;
-      padding: 0 20px;
-      gap: 16px;
-      flex-shrink: 0;
-      border-bottom: 1px solid rgba(255,255,255,.06);
-      z-index: 40;
-    }
-    .topbar-logo {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      color: #fff;
-      text-decoration: none;
-    }
-    .topbar-logo-mark {
-      width: 30px; height: 30px;
-      background: var(--accent);
-      border-radius: 7px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 16px;
-      font-weight: 900;
-      color: #fff;
-      letter-spacing: -1px;
-    }
-    .topbar-name { font-size: 15px; font-weight: 700; color: #fff; letter-spacing: -.3px; }
-    .topbar-divider { width: 1px; height: 20px; background: rgba(255,255,255,.15); margin: 0 4px; }
-    .topbar-sub { font-size: 12px; color: rgba(255,255,255,.45); }
-    .topbar-spacer { flex: 1; }
-    .topbar-status {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 12px;
-      color: rgba(255,255,255,.5);
-    }
-    .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--text-3); }
-    .status-dot.connected { background: var(--success); box-shadow: 0 0 0 3px rgba(16,185,129,.25); }
+  .layout { display: flex; min-height: 100vh; width: 100%; }
+  .sidebar { width: 224px; flex: none; background: #14151a; color: #f2f1ee; display: flex; flex-direction: column; padding: 20px 14px; position: sticky; top: 0; height: 100vh; }
+  .main { flex: 1; min-width: 0; padding: 32px 40px 60px; }
 
-    /* ── Shell ───────────────────────────────────────────────── */
-    .shell { display: flex; flex: 1; overflow: hidden; }
+  .nav-active { background: rgba(255,255,255,.1) !important; color: #fff !important; }
+  .nav-idle { color: rgba(242,241,238,.65) !important; }
 
-    /* ── Sidebar ─────────────────────────────────────────────── */
-    .sidebar {
-      width: var(--sidebar-w);
-      background: var(--brand-surface);
-      display: flex;
-      flex-direction: column;
-      overflow-y: auto;
-      flex-shrink: 0;
-      border-right: 1px solid rgba(255,255,255,.06);
-    }
-    .sidebar-section { padding: 16px 12px 8px; }
-    .sidebar-label {
-      font-size: 10px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: .08em;
-      color: rgba(255,255,255,.3);
-      padding: 0 8px;
-      margin-bottom: 4px;
-    }
-    .nav-item {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      padding: 8px 10px;
-      border-radius: var(--radius-sm);
-      color: rgba(255,255,255,.6);
-      font-size: 13px;
-      font-weight: 500;
-      cursor: pointer;
-      transition: background .12s, color .12s;
-      border: none;
-      background: none;
-      width: 100%;
-      text-align: left;
-    }
-    .nav-item:hover { background: rgba(255,255,255,.06); color: rgba(255,255,255,.9); }
-    .nav-item.active { background: rgba(99,102,241,.25); color: #fff; }
-    .nav-item.active .nav-icon { color: var(--accent); }
-    .nav-icon { font-size: 15px; flex-shrink: 0; width: 18px; text-align: center; }
-    .nav-badge {
-      margin-left: auto;
-      background: var(--accent);
-      color: #fff;
-      font-size: 10px;
-      font-weight: 700;
-      padding: 1px 6px;
-      border-radius: 999px;
-      min-width: 18px;
-      text-align: center;
-    }
-    .nav-badge.danger { background: var(--danger); }
+  .runs-table { background: #fff; border: 1px solid rgba(20,21,26,.08); border-radius: 10px; overflow: hidden; }
+  .runs-header { display: grid; grid-template-columns: 96px 1.6fr 1fr 1fr 90px; padding: 11px 18px; font: 600 11px 'IBM Plex Sans', sans-serif; color: rgba(20,21,26,.45); text-transform: uppercase; letter-spacing: .04em; border-bottom: 1px solid rgba(20,21,26,.06); }
+  .runs-row { display: grid; grid-template-columns: 96px 1.6fr 1fr 1fr 90px; align-items: center; padding: 14px 18px; border-bottom: 1px solid rgba(20,21,26,.06); cursor: pointer; transition: background .1s; }
+  .runs-row:last-child { border-bottom: none; }
+  .runs-row:hover { background: #faf9f7; }
 
-    .sidebar-inbox-preview {
-      margin-top: 8px;
-      flex: 1;
-      overflow-y: auto;
-    }
-    .inbox-item {
-      padding: 10px 12px;
-      border-radius: var(--radius-sm);
-      cursor: pointer;
-      transition: background .12s;
-      margin: 2px 4px;
-    }
-    .inbox-item:hover { background: rgba(255,255,255,.06); }
-    .inbox-item.active { background: rgba(99,102,241,.2); }
-    .inbox-item.unread .inbox-subject { font-weight: 700; color: #fff; }
-    .inbox-subject {
-      font-size: 12px;
-      color: rgba(255,255,255,.7);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      margin-bottom: 2px;
-    }
-    .inbox-meta { display: flex; justify-content: space-between; align-items: center; }
-    .inbox-from { font-size: 10px; color: rgba(255,255,255,.35); }
-    .inbox-date { font-size: 10px; color: rgba(255,255,255,.3); }
-    .inbox-dot {
-      width: 6px; height: 6px;
-      border-radius: 50%;
-      background: var(--accent);
-      flex-shrink: 0;
-      margin-right: 6px;
-    }
-    .inbox-item-row { display: flex; align-items: flex-start; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; font: 600 11px 'IBM Plex Sans', sans-serif; padding: 4px 9px; border-radius: 999px; }
+  .pill-dot { width: 6px; height: 6px; border-radius: 3px; background: currentColor; }
+  .pill-sm { display: inline-flex; align-items: center; gap: 5px; font: 600 11px 'IBM Plex Sans', sans-serif; padding: 3px 9px; border-radius: 999px; }
+  .pill-sm-dot { width: 5px; height: 5px; border-radius: 3px; background: currentColor; }
 
-    /* ── Main content ────────────────────────────────────────── */
-    .content { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+  .meta-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 22px; }
+  .meta-card { background: #fff; border: 1px solid rgba(20,21,26,.08); border-radius: 9px; padding: 13px 15px; }
+  .meta-label { font: 600 10.5px 'IBM Plex Sans', sans-serif; color: rgba(20,21,26,.4); text-transform: uppercase; letter-spacing: .04em; margin-bottom: 5px; }
+  .meta-value { font: 600 12.5px 'IBM Plex Mono', monospace; color: #181920; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-    /* ── View panels ─────────────────────────────────────────── */
-    .view { display: none; flex: 1; overflow-y: auto; }
-    .view.active { display: flex; flex-direction: column; }
+  .tabs-bar { display: flex; gap: 22px; border-bottom: 1px solid rgba(20,21,26,.1); margin-bottom: 20px; }
+  .tab-active { color: #181920; border-bottom: 2px solid #4f5bd5; }
+  .tab-idle { color: rgba(20,21,26,.45); border-bottom: 2px solid transparent; }
 
-    /* ────────────────────── INBOX VIEW ─────────────────────── */
-    .inbox-toolbar {
-      padding: 16px 24px;
-      border-bottom: 1px solid var(--border);
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      background: var(--surface);
-      flex-shrink: 0;
-    }
-    .inbox-title { font-size: 16px; font-weight: 700; flex: 1; }
-    .inbox-main { padding: 20px 24px; flex: 1; }
+  .assertion-card { background: #fff; border: 1px solid rgba(20,21,26,.08); border-radius: 9px; padding: 14px 16px; }
+  .diff-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .diff-box { border-radius: 6px; padding: 9px 11px; }
+  .diff-label { font: 600 10px 'IBM Plex Sans', sans-serif; text-transform: uppercase; letter-spacing: .03em; margin-bottom: 4px; }
+  .diff-text { font: 500 12.5px 'IBM Plex Mono', monospace; color: #181920; }
 
-    /* Email list */
-    .email-list { display: flex; flex-direction: column; gap: 10px; }
-    .email-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 16px 18px;
-      display: flex;
-      align-items: center;
-      gap: 16px;
-      box-shadow: var(--shadow);
-      cursor: pointer;
-      transition: box-shadow .15s, border-color .15s;
-    }
-    .email-card:hover { box-shadow: var(--shadow-md); border-color: var(--accent); }
-    .email-card.selected { border-color: var(--accent); background: var(--accent-light); }
-    .email-status-col { flex-shrink: 0; }
-    .status-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      padding: 3px 10px;
-      border-radius: 999px;
-      font-size: 11px;
-      font-weight: 700;
-    }
-    .status-pill.pass { background: var(--success-bg); color: var(--success); }
-    .status-pill.fail { background: var(--danger-bg); color: var(--danger); }
-    .status-pill.pending { background: var(--warn-bg); color: var(--warn); }
-    .email-info { flex: 1; min-width: 0; }
-    .email-subject { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .email-from { font-size: 12px; color: var(--text-3); margin-top: 2px; }
-    .email-meta-col {
-      flex-shrink: 0;
-      text-align: right;
-    }
-    .email-date { font-size: 12px; color: var(--text-3); }
-    .email-scores { display: flex; gap: 6px; margin-top: 4px; justify-content: flex-end; }
-    .score-chip {
-      font-size: 11px;
-      padding: 2px 8px;
-      border-radius: 999px;
-      font-weight: 600;
-    }
-    .score-chip.ok { background: var(--success-bg); color: var(--success); }
-    .score-chip.bad { background: var(--danger-bg); color: var(--danger); }
-    .score-chip.neutral { background: var(--muted-bg); color: var(--muted); }
+  .violation-card { background: #fff; border: 1px solid rgba(20,21,26,.08); border-radius: 9px; padding: 14px 16px; }
 
-    /* ────────────────────── SCAN VIEW ──────────────────────── */
-    .scan-toolbar {
-      padding: 16px 24px;
-      border-bottom: 1px solid var(--border);
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      background: var(--surface);
-      flex-shrink: 0;
-    }
-    .scan-title { font-size: 16px; font-weight: 700; flex: 1; }
-    .scan-main { padding: 20px 24px; flex: 1; display: flex; flex-direction: column; gap: 16px; }
+  .sections-table { background: #fff; border: 1px solid rgba(20,21,26,.08); border-radius: 10px; overflow: hidden; }
+  .sections-header { display: grid; grid-template-columns: 1.4fr 90px 110px 130px; padding: 11px 18px; font: 600 11px 'IBM Plex Sans', sans-serif; color: rgba(20,21,26,.45); text-transform: uppercase; letter-spacing: .04em; border-bottom: 1px solid rgba(20,21,26,.06); }
+  .sections-row { display: grid; grid-template-columns: 1.4fr 90px 110px 130px; align-items: center; padding: 11px 18px; border-bottom: 1px solid rgba(20,21,26,.06); }
+  .sections-row:last-child { border-bottom: none; }
 
-    /* Upload areas */
-    .upload-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-    @media (max-width: 700px) { .upload-grid { grid-template-columns: 1fr; } }
+  .badge { font: 600 10px 'IBM Plex Sans', sans-serif; border: 1px solid rgba(20,21,26,.15); border-radius: 5px; padding: 2px 6px; color: rgba(20,21,26,.4); }
+  .sev-badge { font: 600 10px 'IBM Plex Sans', sans-serif; padding: 2px 7px; border-radius: 5px; }
+  .match-pill { font: 600 10.5px 'IBM Plex Sans', sans-serif; padding: 3px 8px; border-radius: 999px; }
+  .rule-badge { font: 700 11.5px 'IBM Plex Mono', monospace; padding: 3px 8px; border-radius: 5px; }
 
-    .upload-zone {
-      border: 2px dashed var(--border);
-      border-radius: var(--radius);
-      padding: 24px 16px;
-      text-align: center;
-      position: relative;
-      transition: border-color .15s, background .15s;
-      cursor: pointer;
-      min-height: 110px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-    }
-    .upload-zone input[type="file"] { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
-    .upload-zone:hover, .upload-zone.drag-over { border-color: var(--accent); background: var(--accent-light); }
-    .upload-zone.filled { border-style: solid; border-color: var(--success); background: #f0fdf4; }
-    .upload-icon { font-size: 24px; }
-    .upload-main { font-size: 13px; font-weight: 600; color: var(--text); }
-    .upload-sub { font-size: 11px; color: var(--text-3); }
-    .upload-file-name { font-size: 12px; font-weight: 600; color: var(--success); display: none; align-items: center; gap: 5px; }
-    .upload-file-name.show { display: flex; }
-    .upload-clear { background: none; border: none; color: var(--danger); padding: 1px 5px; border-radius: 3px; }
-    .upload-clear:hover { background: var(--danger-bg); }
+  .pipeline-item { display: flex; align-items: center; gap: 9px; font: 500 12.5px 'IBM Plex Sans', sans-serif; }
+  .pipeline-icon { width: 16px; height: 16px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font: 700 10px 'IBM Plex Sans', sans-serif; flex: none; }
 
-    /* Options */
-    .options-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
-    @media (max-width: 700px) { .options-grid { grid-template-columns: 1fr 1fr; } }
-
-    .field-group { display: flex; flex-direction: column; gap: 4px; }
-    .field-label { font-size: 12px; font-weight: 600; color: var(--text-2); }
-    .field-hint { font-size: 11px; color: var(--text-3); }
-
-    input[type="text"], input[type="number"], select {
-      width: 100%;
-      padding: 7px 10px;
-      border: 1px solid var(--border);
-      border-radius: var(--radius-sm);
-      font-size: 13px;
-      color: var(--text);
-      background: var(--surface);
-      transition: border-color .12s, box-shadow .12s;
-    }
-    input:focus, select:focus {
-      outline: none;
-      border-color: var(--accent);
-      box-shadow: 0 0 0 3px rgba(99,102,241,.12);
-    }
-
-    .toggle-row { display: flex; align-items: center; gap: 8px; cursor: pointer; }
-    .toggle-row input[type="checkbox"] { width: 14px; height: 14px; accent-color: var(--accent); cursor: pointer; }
-    .toggle-row span { font-size: 13px; color: var(--text-2); }
-
-    /* ────────────────────── DETAIL VIEW ────────────────────── */
-    .detail-toolbar {
-      padding: 12px 20px;
-      border-bottom: 1px solid var(--border);
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      background: var(--surface);
-      flex-shrink: 0;
-    }
-    .back-btn {
-      display: flex;
-      align-items: center;
-      gap: 5px;
-      padding: 6px 12px;
-      background: none;
-      border: 1px solid var(--border);
-      border-radius: var(--radius-sm);
-      font-size: 12px;
-      font-weight: 600;
-      color: var(--text-2);
-      transition: background .12s;
-    }
-    .back-btn:hover { background: var(--muted-bg); }
-    .detail-subject { font-size: 14px; font-weight: 700; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .detail-body { display: flex; flex: 1; overflow: hidden; }
-    .detail-main { flex: 1; overflow-y: auto; padding: 20px 24px; display: flex; flex-direction: column; gap: 16px; }
-    .detail-sidebar { width: 320px; border-left: 1px solid var(--border); overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; flex-shrink: 0; }
-
-    /* ── Cards ───────────────────────────────────────────────── */
-    .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      box-shadow: var(--shadow);
-      overflow: hidden;
-    }
-    .card-header {
-      padding: 12px 16px;
-      border-bottom: 1px solid var(--border);
-      font-size: 12px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: .06em;
-      color: var(--text-2);
-      display: flex;
-      align-items: center;
-      gap: 7px;
-      background: var(--bg);
-    }
-    .card-body { padding: 16px; }
-
-    /* ── Summary stat row ────────────────────────────────────── */
-    .stat-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; background: var(--border); border-radius: var(--radius); overflow: hidden; }
-    .stat-cell {
-      background: var(--surface);
-      padding: 16px;
-      text-align: center;
-    }
-    .stat-value { font-size: 28px; font-weight: 800; line-height: 1; }
-    .stat-label { font-size: 10px; color: var(--text-3); text-transform: uppercase; letter-spacing: .05em; margin-top: 4px; font-weight: 500; }
-
-    /* ── QA Table ────────────────────────────────────────────── */
-    .qa-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    .qa-table th { text-align: left; padding: 8px 12px; background: var(--bg); font-size: 10px; font-weight: 700; color: var(--text-3); text-transform: uppercase; letter-spacing: .05em; }
-    .qa-table td { padding: 9px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
-    .qa-table tbody tr:last-child td { border-bottom: none; }
-    .qa-table tbody tr:hover td { background: #f8fafc; }
-    .qa-table .diff-row td { background: var(--bg) !important; padding: 6px 12px 12px; }
-
-    /* ── Badge ───────────────────────────────────────────────── */
-    .badge {
-      display: inline-flex; align-items: center; gap: 3px;
-      padding: 2px 8px; border-radius: 999px;
-      font-size: 11px; font-weight: 700; white-space: nowrap;
-    }
-    .badge-pass    { background: var(--success-bg); color: var(--success); }
-    .badge-fail    { background: var(--danger-bg);  color: var(--danger);  }
-    .badge-missing { background: var(--warn-bg);    color: var(--warn);    }
-    .badge-skip    { background: var(--muted-bg);   color: var(--muted);   }
-    .badge-lang    { background: #ede9fe;            color: #5b21b6;        }
-    .badge-info    { background: #dbeafe;            color: #1d4ed8;        }
-
-    /* ── Similarity bar ──────────────────────────────────────── */
-    .sim-wrap { display: flex; align-items: center; gap: 8px; }
-    .sim-track { flex: 1; height: 5px; background: var(--border); border-radius: 3px; min-width: 50px; }
-    .sim-fill { height: 100%; border-radius: 3px; }
-    .sim-fill.high   { background: var(--success); }
-    .sim-fill.medium { background: var(--warn); }
-    .sim-fill.low    { background: var(--danger); }
-    .sim-pct { font-size: 11px; font-weight: 700; width: 32px; text-align: right; }
-
-    /* ── Diff blocks ─────────────────────────────────────────── */
-    .diff-group { display: flex; flex-direction: column; gap: 5px; }
-    .diff-block { border-radius: var(--radius-sm); padding: 7px 10px; font-size: 12px; line-height: 1.55; }
-    .diff-kw { font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; display: block; margin-bottom: 3px; }
-    .diff-expected { background: #f0fdf4; color: #166534; }
-    .diff-expected .diff-kw { color: var(--success); }
-    .diff-got { background: #fef2f2; color: #991b1b; }
-    .diff-got .diff-kw { color: var(--danger); }
-
-    /* ── Tab bar ─────────────────────────────────────────────── */
-    .tab-bar {
-      display: flex;
-      gap: 2px;
-      border-bottom: 1px solid var(--border);
-      padding: 0 16px;
-      background: #fafafa;
-    }
-    .tab {
-      padding: 9px 14px;
-      font-size: 12px;
-      font-weight: 600;
-      color: var(--text-3);
-      cursor: pointer;
-      border-bottom: 2px solid transparent;
-      margin-bottom: -1px;
-      transition: color .12s, border-color .12s;
-    }
-    .tab:hover { color: var(--text-2); }
-    .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
-
-    .tab-panel { display: none; padding: 16px; }
-    .tab-panel.active { display: block; }
-
-    /* ── Extracted fields table ──────────────────────────────── */
-    .fields-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    .fields-table td { padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
-    .fields-table tr:last-child td { border-bottom: none; }
-    .fields-table .fkey { width: 150px; font-size: 10px; font-weight: 700; color: var(--text-3); text-transform: uppercase; letter-spacing: .04em; }
-
-    /* ── Links table ─────────────────────────────────────────── */
-    .link-url { font-size: 12px; color: var(--accent); word-break: break-all; }
-    .link-url:hover { text-decoration: underline; }
-
-    /* ── Buttons ─────────────────────────────────────────────── */
-    .btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
-      padding: 8px 18px;
-      border-radius: var(--radius-sm);
-      font-size: 13px;
-      font-weight: 600;
-      border: none;
-      transition: background .12s, transform .1s, box-shadow .12s;
-      white-space: nowrap;
-    }
-    .btn:disabled { opacity: .5; cursor: not-allowed; transform: none !important; }
-    .btn-primary { background: var(--accent); color: #fff; }
-    .btn-primary:hover:not(:disabled) { background: var(--accent-hover); transform: translateY(-1px); box-shadow: var(--shadow-md); }
-    .btn-ghost { background: transparent; color: var(--text-2); border: 1px solid var(--border); }
-    .btn-ghost:hover:not(:disabled) { background: var(--muted-bg); }
-    .btn-success { background: var(--success); color: #fff; }
-    .btn-danger-ghost { background: transparent; color: var(--danger); border: 1px solid var(--danger-bg); }
-    .btn-danger-ghost:hover { background: var(--danger-bg); }
-    .btn-sm { padding: 5px 12px; font-size: 12px; }
-
-    /* ── Spinner ─────────────────────────────────────────────── */
-    .spinner { width: 15px; height: 15px; border: 2px solid rgba(255,255,255,.3); border-top-color: #fff; border-radius: 50%; animation: spin .7s linear infinite; }
-    .spinner-dark { border-color: rgba(0,0,0,.12); border-top-color: var(--accent); }
-    @keyframes spin { to { transform: rotate(360deg); } }
-
-    /* ── Empty / loading states ──────────────────────────────── */
-    .empty {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      padding: 60px 20px;
-      color: var(--text-3);
-      text-align: center;
-      gap: 12px;
-    }
-    .empty-icon { font-size: 44px; }
-    .empty h3 { font-size: 16px; font-weight: 700; color: var(--text-2); }
-    .empty p { font-size: 13px; max-width: 340px; }
-
-    .loading-overlay {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      padding: 50px;
-      gap: 14px;
-      color: var(--text-2);
-    }
-    .spinner-lg { width: 32px; height: 32px; border: 3px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; }
-
-    /* ── Toast ───────────────────────────────────────────────── */
-    .toast {
-      position: fixed;
-      bottom: 20px;
-      right: 20px;
-      padding: 10px 16px;
-      border-radius: var(--radius-sm);
-      font-size: 13px;
-      font-weight: 600;
-      color: #fff;
-      box-shadow: var(--shadow-md);
-      transform: translateY(80px);
-      opacity: 0;
-      transition: transform .22s, opacity .22s;
-      z-index: 999;
-      max-width: 320px;
-    }
-    .toast.show { transform: translateY(0); opacity: 1; }
-    .toast.success { background: var(--success); }
-    .toast.error   { background: var(--danger); }
-    .toast.info    { background: var(--accent); }
-
-    /* ── Locale pills ────────────────────────────────────────── */
-    .pill-row { display: flex; flex-wrap: wrap; gap: 5px; }
-
-    /* ── Notice ──────────────────────────────────────────────── */
-    .notice {
-      padding: 10px 14px;
-      border-radius: var(--radius-sm);
-      font-size: 12px;
-      display: flex;
-      gap: 8px;
-      align-items: flex-start;
-    }
-    .notice.warn { background: var(--warn-bg); color: #78350f; }
-    .notice.info { background: var(--accent-light); color: #312e81; }
-    .notice.success { background: var(--success-bg); color: #065f46; }
-
-    /* ── Util ────────────────────────────────────────────────── */
-    .hidden { display: none !important; }
-    .flex-gap { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-    .mt-2 { margin-top: 8px; }
-    .mt-3 { margin-top: 12px; }
-    .text-3 { color: var(--text-3); font-size: 12px; }
-
-    /* ── Scrollbar ───────────────────────────────────────────── */
-    ::-webkit-scrollbar { width: 6px; height: 6px; }
-    ::-webkit-scrollbar-track { background: transparent; }
-    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
-    ::-webkit-scrollbar-thumb:hover { background: var(--text-3); }
-  </style>
+  .stat-card { background: #fff; border: 1px solid rgba(20,21,26,.08); border-radius: 9px; padding: 12px 18px; }
+  .stat-num { font: 700 18px 'IBM Plex Sans', sans-serif; color: #181920; }
+  .stat-label { font: 500 11.5px 'IBM Plex Sans', sans-serif; color: rgba(20,21,26,.5); }
+</style>
 </head>
 <body>
-
-<!-- ═══════════════════════════════ TOPBAR -->
-<header class="topbar">
-  <a class="topbar-logo" href="#">
-    <div class="topbar-logo-mark">M</div>
-    <span class="topbar-name">MailProof</span>
-  </a>
-  <div class="topbar-divider"></div>
-  <span class="topbar-sub">Email QA Platform</span>
-  <div class="topbar-spacer"></div>
-  <div class="topbar-status" id="gmailStatus">
-    <div class="status-dot" id="statusDot"></div>
-    <span id="statusLabel">Checking Gmail…</span>
+<div class="layout">
+  <div class="sidebar">
+    <div style="display:flex;align-items:center;gap:9px;padding:4px 10px 22px">
+      <div style="width:22px;height:22px;border-radius:6px;background:#4f5bd5;flex:none"></div>
+      <div style="font:700 15px 'IBM Plex Sans',sans-serif;letter-spacing:-.01em">MailProof</div>
+    </div>
+    <button class="mp-navbtn nav-idle" id="nav-runs" onclick="go('runs')">
+      <span style="width:6px;height:6px;border-radius:2px;background:currentColor;opacity:.6"></span>Runs
+    </button>
+    <button class="mp-navbtn nav-idle" id="nav-newcheck" onclick="go('new-check')">
+      <span style="width:6px;height:6px;border-radius:2px;background:currentColor;opacity:.6"></span>New check
+    </button>
+    <button class="mp-navbtn nav-idle" id="nav-sections" onclick="go('sections')">
+      <span style="width:6px;height:6px;border-radius:2px;background:currentColor;opacity:.6"></span>Sections
+    </button>
+    <div style="flex:1"></div>
+    <div style="padding:10px;border-radius:8px;background:rgba(255,255,255,.05);font:500 11px/1.5 'IBM Plex Mono',monospace;color:rgba(242,241,238,.5)">
+      local-first · sqlite<br>no cloud, no accounts
+    </div>
   </div>
-</header>
+  <div class="main" id="main"></div>
+</div>
 
-<!-- ═══════════════════════════════ SHELL -->
-<div class="shell">
-
-  <!-- ────────── SIDEBAR ────────── -->
-  <nav class="sidebar">
-    <div class="sidebar-section">
-      <div class="sidebar-label">Navigation</div>
-      <button class="nav-item active" data-view="inbox" onclick="switchView('inbox', this)">
-        <span class="nav-icon">📥</span>
-        <span>Inbox</span>
-        <span class="nav-badge" id="inboxBadge" style="display:none">0</span>
-      </button>
-      <button class="nav-item" data-view="scan" onclick="switchView('scan', this)">
-        <span class="nav-icon">🔍</span>
-        <span>Run QA Scan</span>
-      </button>
-    </div>
-
-    <div class="sidebar-section" style="padding-top:8px;">
-      <div class="sidebar-label">Recent Emails</div>
-      <div class="sidebar-inbox-preview" id="sidebarInbox">
-        <div style="padding:10px 12px; font-size:12px; color:rgba(255,255,255,.3);">No emails loaded</div>
-      </div>
-    </div>
-  </nav>
-
-  <!-- ────────── CONTENT ────────── -->
-  <div class="content">
-
-    <!-- ══════ INBOX VIEW ══════ -->
-    <div class="view active" id="view-inbox">
-      <div class="inbox-toolbar">
-        <span class="inbox-title">📥 Inbox</span>
-        <button class="btn btn-primary btn-sm" onclick="fetchInbox()" id="fetchBtn">
-          <span id="fetchIcon">↻</span>
-          <span id="fetchText">Fetch from Gmail</span>
-        </button>
-        <button class="btn btn-ghost btn-sm hidden" id="dlBtn" onclick="downloadReport()">⬇ Export JSON</button>
-      </div>
-      <div class="inbox-main">
-        <div id="inboxContent">
-          <div class="empty">
-            <div class="empty-icon">📬</div>
-            <h3>Inbox is empty</h3>
-            <p>Click <strong>Fetch from Gmail</strong> to scan your inbox for Braze test emails and run QA checks.</p>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- ══════ SCAN VIEW ══════ -->
-    <div class="view" id="view-scan">
-      <div class="scan-toolbar">
-        <span class="scan-title">🔍 Run QA Scan</span>
-      </div>
-      <div class="scan-main">
-
-        <!-- Upload row -->
-        <div class="card">
-          <div class="card-header">📁 Upload Files</div>
-          <div class="card-body">
-            <div class="upload-grid">
-              <div>
-                <div class="field-label" style="margin-bottom:8px;">Email HTML Templates</div>
-                <div class="upload-zone" id="dzHtml">
-                  <input type="file" id="inputHtml" accept=".html,.htm" multiple />
-                  <div class="upload-icon">📧</div>
-                  <div class="upload-main">Drop HTML files here</div>
-                  <div class="upload-sub">or click to browse · supports multiple</div>
-                  <div class="upload-file-name" id="htmlLabel"></div>
-                </div>
-              </div>
-              <div>
-                <div class="field-label" style="margin-bottom:8px;">Reference Translations CSV <span style="font-weight:400;color:var(--text-3)">(optional)</span></div>
-                <div class="upload-zone" id="dzCsv">
-                  <input type="file" id="inputCsv" accept=".csv" />
-                  <div class="upload-icon">📋</div>
-                  <div class="upload-main">Drop CSV here</div>
-                  <div class="upload-sub" id="csvSubText">content_key · lang · expected_text</div>
-                  <div class="upload-file-name" id="csvLabel"></div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Options -->
-        <div class="card">
-          <div class="card-header">⚙️ Options</div>
-          <div class="card-body" style="display:flex;flex-direction:column;gap:14px;">
-            <div class="options-grid">
-              <div class="field-group">
-                <label class="field-label" for="subjectLine">Subject Line <span style="font-weight:400;color:var(--text-3)">(optional)</span></label>
-                <input type="text" id="subjectLine" placeholder="e.g. One ride, all the matches ⚽" />
-                <span class="field-hint">Helps select the right locale from the CSV.</span>
-              </div>
-              <div class="field-group">
-                <label class="field-label" for="threshold">Similarity Threshold</label>
-                <input type="number" id="threshold" value="0.85" min="0" max="1" step="0.05" />
-                <span class="field-hint">Min score to pass. Default: 0.85 (85%)</span>
-              </div>
-              <div class="field-group">
-                <label class="field-label" for="localeOverride">Force Locale <span style="font-weight:400;color:var(--text-3)">(optional)</span></label>
-                <input type="text" id="localeOverride" placeholder="e.g. fr_CA, en_US" />
-                <span class="field-hint">Override auto-detection.</span>
-              </div>
-            </div>
-            <label class="toggle-row">
-              <input type="checkbox" id="skipLinks" />
-              <span>Skip link checking (faster, no HTTP requests)</span>
-            </label>
-          </div>
-        </div>
-
-        <!-- Run button -->
-        <div class="flex-gap">
-          <button class="btn btn-primary" id="runBtn" onclick="runQA()">
-            <span id="runIcon">▶</span>
-            <span id="runText">Run QA</span>
-          </button>
-          <span class="text-3" id="scanStatus"></span>
-        </div>
-
-        <!-- Scan results -->
-        <div id="scanResults"></div>
-
-      </div>
-    </div>
-
-    <!-- ══════ DETAIL VIEW ══════ -->
-    <div class="view" id="view-detail">
-      <div class="detail-toolbar">
-        <button class="back-btn" onclick="goBack()">← Back</button>
-        <span class="detail-subject" id="detailSubject"></span>
-        <div class="flex-gap">
-          <span id="detailBadge"></span>
-          <span id="detailLangBadge"></span>
-        </div>
-      </div>
-      <div class="detail-body">
-        <div class="detail-main" id="detailMain"></div>
-        <div class="detail-sidebar" id="detailSidebar"></div>
-      </div>
-    </div>
-
-  </div><!-- /content -->
-</div><!-- /shell -->
-
-<!-- ═══════════════════════════════ TOAST -->
-<div class="toast" id="toast"></div>
-
-<!-- ═══════════════════════════════ SCRIPT -->
 <script>
-'use strict';
+// ─── CONSTANTS ─────────────────────────────────────────────────────────────
 
-// ── State ─────────────────────────────────────────────────────────────────────
-let lastReport  = null;
-let prevView    = 'inbox';
-let htmlFiles   = [];
-let csvFile     = null;
+const STATUS_META = {
+  failed:      { label: 'Failed', bg: '#fdeceb', fg: '#c23b31' },
+  passed:      { label: 'Passed', bg: '#eafaf3', fg: '#12876a' },
+  passed_warn: { label: 'Passed', bg: '#eafaf3', fg: '#12876a' },
+  error:       { label: 'Error',  bg: '#f1eeff', fg: '#5b4bd6' },
+};
+const SEV_META = {
+  error:   { bg: '#fdeceb', fg: '#c23b31' },
+  warning: { bg: '#fdf3e4', fg: '#a8710a' },
+};
+const A_STATUS_META = {
+  pass:            { label: 'Pass',    bg: '#eafaf3', fg: '#12876a' },
+  fail:            { label: 'Fail',    bg: '#fdeceb', fg: '#c23b31' },
+  missing_section: { label: 'Missing', bg: '#fdf3e4', fg: '#a8710a' },
+};
+const MATCH_META = {
+  mapped:  { label: 'Mapped',  bg: '#eafaf3', fg: '#12876a' },
+  orphan:  { label: 'Orphan',  bg: '#fdf3e4', fg: '#a8710a' },
+  missing: { label: 'Missing', bg: '#fdeceb', fg: '#c23b31' },
+};
+const PIPELINE_LABELS = ['Ingest CSV','Fetch message','Parse & map sections','Verify content','Lint HTML','Render screenshots','Store run'];
 
-// ── Navigation ────────────────────────────────────────────────────────────────
-function switchView(name, el) {
-  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
-  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
-  document.getElementById(`view-${name}`).classList.add('active');
-  if (el) el.classList.add('active');
-  prevView = name;
+function decorateAssertion(a) {
+  const sm = A_STATUS_META[a.status] || A_STATUS_META.fail;
+  const sev = SEV_META[a.severity] || SEV_META.error;
+  const isFail = a.status === 'fail';
+  return {
+    ...a,
+    statusLabel: sm.label, statusBg: sm.bg, statusFg: sm.fg,
+    sevBg: sev.bg, sevFg: sev.fg,
+    showDiff: a.status !== 'missing_section',
+    showMissing: a.status === 'missing_section',
+    actualBg: isFail ? '#fdeceb' : '#eafaf3',
+    actualBorder: isFail ? '1px solid rgba(209,69,61,.2)' : '1px solid rgba(18,135,106,.2)',
+    actualLabelColor: isFail ? '#a1382f' : '#0d6b53',
+    actualLabel: isFail ? 'Actual' : 'Actual (match)',
+  };
+}
+function decorateViolation(v) {
+  const sev = SEV_META[v.severity] || SEV_META.error;
+  return { ...v, sevBg: sev.bg, sevFg: sev.fg };
+}
+function decorateSection(s) {
+  const mm = MATCH_META[s.csvStatus] || MATCH_META.missing;
+  return { ...s, matchLabel: mm.label, matchBg: mm.bg, matchFg: mm.fg, attr: s.attr || '—' };
 }
 
-function showDetail(emailData) {
-  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
-  document.getElementById('view-detail').classList.add('active');
-  renderDetail(emailData);
+const SEED_RUNS = [
+  {
+    id: '8f2c1a90', shortId: '8f2c1a90', status: 'failed',
+    createdAt: 'Jul 10, 2026 · 14:32', durationLabel: '4.2s',
+    sender: 'noreply@brightpath-travel.com', subject: 'Summer Sale — Europe from €9.99',
+    subjectFilter: 'Summer Sale', sinceFilter: '2026-07-01',
+    csvPath: 'briefs/summer-sale.csv', csvSha: 'a91f4e2c…',
+    assertTotal: 8, assertPassed: 5, errCount: 3, warnCount: 2,
+    hasAnnotations: true, hasOrphan: true,
+    assertions: [
+      { sectionId: 'hero_headline', expected: 'Travel Europe from €9.99', actual: 'Travel Europe from $9.99', match: 'normalized', severity: 'error', status: 'fail' },
+      { sectionId: 'hero_subhead', expected: 'Book by 31 July', actual: 'Book by 31 July', match: 'contains', severity: 'error', status: 'pass' },
+      { sectionId: 'hero_cta_url', expected: 'https://example.com/book', actual: 'https://example.com/book?utm_source=email', match: 'url', severity: 'error', status: 'pass', note: 'UTM params ignored per config' },
+      { sectionId: 'hero_image_alt', expected: 'A coach at sunset', actual: '(empty)', match: 'normalized', severity: 'warning', status: 'fail' },
+      { sectionId: 'footer_legal', expected: '^&copy; \\d{4} Example GmbH', actual: '© 2026 BrightPath Travel GmbH', match: 'regex', severity: 'error', status: 'pass', note: 'Pattern generalized to match brand name' },
+      { sectionId: 'secondary_cta_label', expected: 'Explore destinations', actual: 'Explore destinations', match: 'normalized', severity: 'error', status: 'pass' },
+      { sectionId: 'promo_code', expected: 'SUMMER25', actual: 'SUMMER2025', match: 'exact', severity: 'error', status: 'fail' },
+      { sectionId: 'unsubscribe_link', expected: null, actual: null, match: 'html', severity: 'error', status: 'missing_section' },
+    ].map(decorateAssertion),
+    violations: [
+      { ruleId: 'EMAIL001', severity: 'error', message: 'Unrendered template token left in output.', snippet: '{{ first_name }}, don’t miss out — offer ends soon' },
+      { ruleId: 'EMAIL011', severity: 'error', message: 'Secondary CTA has an empty href — “See all deals” links nowhere.', snippet: '<a href="#">See all deals</a>' },
+      { ruleId: 'EMAIL004', severity: 'warning', message: 'Hero <img> is missing an alt attribute.', snippet: '<img src="hero.png" alt="">' },
+      { ruleId: 'EMAIL007', severity: 'warning', message: 'CTA wrapper uses display:flex, unsupported in Outlook desktop.', snippet: '.cta-wrap { display: flex; }' },
+      { ruleId: 'EMAIL009', severity: 'warning', message: 'Unencoded "&" found in tracking URL query string.', snippet: '?utm_source=email&utm_medium=hero' },
+    ].map(decorateViolation),
+    sections: [
+      { id: 'hero_headline', kind: 'block', attr: null, csvStatus: 'mapped' },
+      { id: 'hero_subhead', kind: 'block', attr: null, csvStatus: 'mapped' },
+      { id: 'hero_cta_url', kind: 'attr', attr: 'href', csvStatus: 'mapped' },
+      { id: 'hero_image_alt', kind: 'attr', attr: 'alt', csvStatus: 'mapped' },
+      { id: 'footer_legal', kind: 'block', attr: null, csvStatus: 'mapped' },
+      { id: 'secondary_cta_label', kind: 'block', attr: null, csvStatus: 'mapped' },
+      { id: 'promo_code', kind: 'block', attr: null, csvStatus: 'mapped' },
+      { id: 'promo_terms', kind: 'block', attr: null, csvStatus: 'orphan' },
+    ].map(decorateSection),
+  },
+  {
+    id: '6b91de22', shortId: '6b91de22', status: 'passed',
+    createdAt: 'Jul 9, 2026 · 09:05', durationLabel: '3.1s',
+    sender: 'noreply@brightpath-travel.com', subject: 'Loyalty Points Reminder',
+    csvPath: 'briefs/loyalty-reminder.csv', csvSha: '2c81ab9…',
+    assertTotal: 5, assertPassed: 5, errCount: 0, warnCount: 1,
+    hasAnnotations: false, hasOrphan: false,
+    assertions: [
+      { sectionId: 'points_balance', expected: '{{points}} points expiring', actual: '2,450 points expiring', match: 'regex', severity: 'error', status: 'pass' },
+      { sectionId: 'expiry_date', expected: '31 Aug 2026', actual: '31 Aug 2026', match: 'normalized', severity: 'error', status: 'pass' },
+      { sectionId: 'cta_url', expected: 'https://example.com/account/points', actual: 'https://example.com/account/points', match: 'url', severity: 'error', status: 'pass' },
+      { sectionId: 'footer_legal', expected: '^&copy; \\d{4} Example GmbH', actual: '© 2026 BrightPath Travel GmbH', match: 'regex', severity: 'error', status: 'pass' },
+      { sectionId: 'unsubscribe_link', expected: null, actual: 'present', match: 'html', severity: 'warning', status: 'pass' },
+    ].map(decorateAssertion),
+    violations: [
+      { ruleId: 'EMAIL006', severity: 'warning', message: 'Some styling declared in <style> rather than inlined.', snippet: '<style>.pts{font-weight:700}</style>' },
+    ].map(decorateViolation),
+    sections: [
+      { id: 'points_balance', kind: 'block', attr: null, csvStatus: 'mapped' },
+      { id: 'expiry_date', kind: 'block', attr: null, csvStatus: 'mapped' },
+      { id: 'cta_url', kind: 'attr', attr: 'href', csvStatus: 'mapped' },
+      { id: 'footer_legal', kind: 'block', attr: null, csvStatus: 'mapped' },
+      { id: 'unsubscribe_link', kind: 'block', attr: null, csvStatus: 'mapped' },
+    ].map(decorateSection),
+  },
+  {
+    id: '4a77f0aa', shortId: '4a77f0aa', status: 'error',
+    createdAt: 'Jul 8, 2026 · 16:48', durationLabel: '—',
+    sender: 'noreply@brightpath-travel.com', subject: '(no message found)',
+    subjectFilter: 'Flash Sale', sinceFilter: '2026-07-01',
+    csvPath: 'briefs/flash-sale.csv', csvSha: '—',
+    assertTotal: 0, assertPassed: 0, errCount: 0, warnCount: 0,
+    isError: true,
+    errorMessage: 'No message matching the search filters was found in INBOX within the last 7 days. The IMAP search returned zero results — check the sender address and subject filter, or widen --since.',
+    assertions: [], violations: [], sections: [],
+  },
+  {
+    id: '2d10c9f1', shortId: '2d10c9f1', status: 'passed_warn',
+    createdAt: 'Jul 7, 2026 · 11:20', durationLabel: '5.0s',
+    sender: 'hello@brightpath-travel.com', subject: 'Welcome Series — Email 2',
+    csvPath: 'briefs/welcome-2.csv', csvSha: '9e02fca…',
+    assertTotal: 7, assertPassed: 7, errCount: 0, warnCount: 3,
+    hasAnnotations: false, hasOrphan: false,
+    assertions: [
+      { sectionId: 'intro_headline', expected: 'You’re in — here’s what’s next', actual: 'You’re in — here’s what’s next', match: 'normalized', severity: 'error', status: 'pass' },
+      { sectionId: 'step_1', expected: 'Complete your profile', actual: 'Complete your profile', match: 'contains', severity: 'error', status: 'pass' },
+      { sectionId: 'step_2', expected: 'Save your first trip', actual: 'Save your first trip', match: 'contains', severity: 'error', status: 'pass' },
+      { sectionId: 'cta_url', expected: 'https://example.com/onboarding', actual: 'https://example.com/onboarding', match: 'url', severity: 'error', status: 'pass' },
+      { sectionId: 'hero_image_alt', expected: 'Traveler checking phone at gate', actual: 'Traveler checking phone at gate', match: 'normalized', severity: 'warning', status: 'pass' },
+      { sectionId: 'footer_legal', expected: '^&copy; \\d{4} Example GmbH', actual: '© 2026 BrightPath Travel GmbH', match: 'regex', severity: 'error', status: 'pass' },
+      { sectionId: 'unsubscribe_link', expected: null, actual: 'present', match: 'html', severity: 'warning', status: 'pass' },
+    ].map(decorateAssertion),
+    violations: [
+      { ruleId: 'EMAIL005', severity: 'warning', message: 'Hero <img> has no explicit width attribute.', snippet: '<img src="onboarding.png">' },
+      { ruleId: 'EMAIL006', severity: 'warning', message: 'Some styling declared in <style> rather than inlined.', snippet: '<style>.step{padding:8px}</style>' },
+      { ruleId: 'EMAIL012', severity: 'warning', message: 'No text/plain alternative part found in the message.', snippet: null },
+    ].map(decorateViolation),
+    sections: [
+      { id: 'intro_headline', kind: 'block', attr: null, csvStatus: 'mapped' },
+      { id: 'step_1', kind: 'block', attr: null, csvStatus: 'mapped' },
+      { id: 'step_2', kind: 'block', attr: null, csvStatus: 'mapped' },
+      { id: 'cta_url', kind: 'attr', attr: 'href', csvStatus: 'mapped' },
+      { id: 'hero_image_alt', kind: 'attr', attr: 'alt', csvStatus: 'mapped' },
+      { id: 'footer_legal', kind: 'block', attr: null, csvStatus: 'mapped' },
+      { id: 'unsubscribe_link', kind: 'block', attr: null, csvStatus: 'mapped' },
+    ].map(decorateSection),
+  },
+  {
+    id: '19aa4470', shortId: '19aa4470', status: 'failed',
+    createdAt: 'Jul 3, 2026 · 08:15', durationLabel: '3.8s',
+    sender: 'noreply@brightpath-travel.com', subject: 'Flash Sale — 24 Hours Only',
+    csvPath: 'briefs/flash-sale.csv', csvSha: 'f710bc2…',
+    assertTotal: 6, assertPassed: 4, errCount: 2, warnCount: 0,
+    hasAnnotations: false, hasOrphan: false,
+    assertions: [
+      { sectionId: 'countdown_headline', expected: '24 hours only', actual: '48 hours only', match: 'exact', severity: 'error', status: 'fail' },
+      { sectionId: 'discount_pct', expected: '30% off', actual: '30% off', match: 'contains', severity: 'error', status: 'pass' },
+      { sectionId: 'cta_url', expected: 'https://example.com/flash', actual: 'https://example.com/flash', match: 'url', severity: 'error', status: 'pass' },
+      { sectionId: 'expiry_note', expected: 'Ends midnight ET', actual: 'Ends midnight PT', match: 'exact', severity: 'error', status: 'fail' },
+      { sectionId: 'footer_legal', expected: '^&copy; \\d{4} Example GmbH', actual: '© 2026 BrightPath Travel GmbH', match: 'regex', severity: 'error', status: 'pass' },
+      { sectionId: 'unsubscribe_link', expected: null, actual: 'present', match: 'html', severity: 'warning', status: 'pass' },
+    ].map(decorateAssertion),
+    violations: [
+      { ruleId: 'EMAIL003', severity: 'error', message: 'Relative image src won’t resolve in a mail client.', snippet: '<img src="/assets/flash.png">' },
+      { ruleId: 'EMAIL010', severity: 'warning', message: 'Link text is a bare URL — may trigger phishing filters.', snippet: '<a href="...">https://example.com/flash</a>' },
+    ].map(decorateViolation),
+    sections: [
+      { id: 'countdown_headline', kind: 'block', attr: null, csvStatus: 'mapped' },
+      { id: 'discount_pct', kind: 'block', attr: null, csvStatus: 'mapped' },
+      { id: 'cta_url', kind: 'attr', attr: 'href', csvStatus: 'mapped' },
+      { id: 'expiry_note', kind: 'block', attr: null, csvStatus: 'mapped' },
+      { id: 'footer_legal', kind: 'block', attr: null, csvStatus: 'mapped' },
+      { id: 'unsubscribe_link', kind: 'block', attr: null, csvStatus: 'mapped' },
+    ].map(decorateSection),
+  },
+].map(r => ({
+  ...r,
+  statusLabel: STATUS_META[r.status].label,
+  statusBg: STATUS_META[r.status].bg,
+  statusFg: STATUS_META[r.status].fg,
+  isError: !!r.isError,
+  isNotError: !r.isError,
+  assertSummary: r.isError ? '—' : `${r.assertPassed} / ${r.assertTotal} passed`,
+  violationSummary: r.isError ? '—' : `${r.errCount} error${r.errCount === 1 ? '' : 's'}, ${r.warnCount} warning${r.warnCount === 1 ? '' : 's'}`,
+}));
+
+// ─── STATE ─────────────────────────────────────────────────────────────────
+
+const state = {
+  view: 'runs',
+  selectedRunId: SEED_RUNS[0].id,
+  detailTab: 'assertions',
+  source: 'inbox',
+  sender: '',
+  subject: '',
+  since: '',
+  checkRunning: false,
+  pipelineStep: -1,
+  runs: SEED_RUNS,
+};
+
+// ─── HELPERS ───────────────────────────────────────────────────────────────
+
+function esc(s) {
+  if (s == null) return '';
+  return String(s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
 }
 
-function goBack() {
-  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
-  document.getElementById(`view-${prevView}`).classList.add('active');
+function statusPill(run, size) {
+  const cls = size === 'sm' ? 'pill-sm' : 'pill';
+  const dotCls = size === 'sm' ? 'pill-sm-dot' : 'pill-dot';
+  return `<span class="${cls}" style="background:${esc(run.statusBg)};color:${esc(run.statusFg)}"><span class="${dotCls}"></span>${esc(run.statusLabel)}</span>`;
 }
 
-// ── Gmail status ──────────────────────────────────────────────────────────────
-async function checkGmailStatus() {
-  try {
-    const r = await fetch('/api/reference-locales');
-    const d = await r.json();
-    const dot   = document.getElementById('statusDot');
-    const label = document.getElementById('statusLabel');
-    if (d.hasDefault) {
-      dot.classList.add('connected');
-      label.textContent = `Ready · ${d.locales.join(', ')}`;
-      // Update CSV hint
-      const sub = document.getElementById('csvSubText');
-      if (sub) sub.textContent = `Default active: ${d.locales.join(', ')} — drop to override`;
-    } else {
-      label.textContent = 'No default CSV';
+function fmtDate() {
+  return new Date().toLocaleString('en-GB', {
+    day: 'numeric', month: 'short', year: 'numeric',
+    hour: '2-digit', minute: '2-digit'
+  }).replace(',', ' ·');
+}
+
+// ─── VIEW: RUNS LIST ───────────────────────────────────────────────────────
+
+function renderRunsList() {
+  const rows = state.runs.map(r => `
+    <div class="runs-row" onclick="openRun('${esc(r.id)}')">
+      <div>${statusPill(r)}</div>
+      <div>
+        <div style="font:600 13px 'IBM Plex Sans',sans-serif;color:#181920">${esc(r.subject)}</div>
+        <div style="font:500 11px 'IBM Plex Mono',monospace;color:rgba(20,21,26,.45);margin-top:2px">${esc(r.sender)} · ${esc(r.createdAt)}</div>
+      </div>
+      <div style="font:500 12.5px 'IBM Plex Sans',sans-serif;color:#181920">${esc(r.assertSummary)}</div>
+      <div style="font:500 12.5px 'IBM Plex Sans',sans-serif;color:#181920">${esc(r.violationSummary)}</div>
+      <div style="font:500 12.5px 'IBM Plex Mono',monospace;color:rgba(20,21,26,.5)">${esc(r.durationLabel)}</div>
+    </div>`).join('');
+
+  return `
+    <div style="display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:22px">
+      <div>
+        <div style="font:700 22px 'IBM Plex Sans',sans-serif;color:#14151a">Runs</div>
+        <div style="font:500 13px 'IBM Plex Sans',sans-serif;color:rgba(20,21,26,.5);margin-top:4px">Every check, stored locally in <span style="font-family:'IBM Plex Mono',monospace">.mailproof/mailproof.db</span></div>
+      </div>
+      <button class="mp-btn-primary" onclick="go('new-check')">+ New check</button>
+    </div>
+    <div class="runs-table">
+      <div class="runs-header">
+        <div>Status</div><div>Message</div><div>Assertions</div><div>Violations</div><div>Duration</div>
+      </div>
+      ${rows}
+    </div>`;
+}
+
+// ─── VIEW: RUN DETAIL ──────────────────────────────────────────────────────
+
+function renderAssertions(run) {
+  const orphanBanner = run.hasOrphan ? `
+    <div style="display:flex;align-items:center;gap:8px;background:#fdf3e4;border:1px solid rgba(185,116,10,.25);border-radius:8px;padding:10px 14px;margin-bottom:14px;font:500 12.5px 'IBM Plex Sans',sans-serif;color:#7a4d08">
+      <span style="font-weight:700">ORPHAN_SECTION</span> — marker <span style="font-family:'IBM Plex Mono',monospace">promo_terms</span> found in HTML but has no row in the CSV brief.
+    </div>` : '';
+
+  const cards = run.assertions.map(a => {
+    let detail = '';
+    if (a.showDiff) {
+      detail = `
+        <div class="diff-grid" style="margin-top:10px">
+          <div class="diff-box" style="background:#faf9f7;border:1px solid rgba(20,21,26,.08)">
+            <div class="diff-label" style="color:rgba(20,21,26,.4)">Expected</div>
+            <div class="diff-text">${esc(a.expected)}</div>
+          </div>
+          <div class="diff-box" style="background:${esc(a.actualBg)};border:${esc(a.actualBorder)}">
+            <div class="diff-label" style="color:${esc(a.actualLabelColor)}">${esc(a.actualLabel)}</div>
+            <div class="diff-text">${esc(a.actual)}</div>
+          </div>
+        </div>`;
+    } else if (a.showMissing) {
+      detail = `<div style="font:500 12px 'IBM Plex Sans',sans-serif;color:rgba(20,21,26,.55);margin-top:10px">No marker <span style="font-family:'IBM Plex Mono',monospace">${esc(a.sectionId)}</span> found in the sent HTML — expected “<span style="font-family:'IBM Plex Mono',monospace">${esc(a.expected)}</span>”.</div>`;
     }
-  } catch {
-    document.getElementById('statusLabel').textContent = 'Offline';
-  }
-}
-
-// ── Fetch inbox ───────────────────────────────────────────────────────────────
-async function fetchInbox() {
-  const btn  = document.getElementById('fetchBtn');
-  const icon = document.getElementById('fetchIcon');
-  const text = document.getElementById('fetchText');
-  btn.disabled = true;
-  icon.innerHTML = '<div class="spinner"></div>';
-  text.textContent = 'Scanning Gmail…';
-  setInboxContent(`
-    <div class="loading-overlay">
-      <div class="spinner-lg"></div>
-      <div style="font-size:14px;font-weight:600;">Connecting to Gmail…</div>
-      <div style="font-size:12px;color:var(--text-3);">Scanning the last 48 hours for test emails</div>
-    </div>
-  `);
-
-  try {
-    const resp = await fetch('/api/scan-inbox', { method: 'POST' });
-    const data = await resp.json();
-    if (!resp.ok) throw new Error(data.error || 'Scan failed');
-
-    lastReport = data;
-    document.getElementById('dlBtn').classList.remove('hidden');
-    renderInbox(data);
-    updateSidebar(data);
-    showToast(`Found ${data.emails?.length || data.results?.length || 0} emails`, 'success');
-  } catch (err) {
-    setInboxContent(`
-      <div class="empty">
-        <div class="empty-icon">⚠️</div>
-        <h3>Gmail scan failed</h3>
-        <p>${escHtml(err.message)}</p>
-        <p class="mt-2" style="font-size:12px;color:var(--text-3);">Make sure your <code>.env</code> in the scanner folder has valid Gmail credentials.</p>
-      </div>
-    `);
-    showToast(err.message, 'error');
-  } finally {
-    btn.disabled = false;
-    icon.textContent = '↻';
-    text.textContent = 'Fetch from Gmail';
-  }
-}
-
-function setInboxContent(html) {
-  document.getElementById('inboxContent').innerHTML = html;
-}
-
-function renderInbox(data) {
-  const emails = data.emails || data.results || [];
-  if (!emails.length) {
-    setInboxContent(`
-      <div class="empty">
-        <div class="empty-icon">📭</div>
-        <h3>No test emails found</h3>
-        <p>No Braze test emails found in the last 48 hours. Check your sender filter or send a test.</p>
-      </div>
-    `);
-    return;
-  }
-
-  const passing = emails.filter(e => {
-    const s = e.summary || {};
-    return s.overall === 'pass' || (e.contentEval && e.contentEval.every(c => c.status === 'pass' || c.status === 'skip'));
-  }).length;
-
-  const statHtml = `
-    <div class="stat-row" style="margin-bottom:16px;">
-      <div class="stat-cell">
-        <div class="stat-value" style="color:${passing === emails.length ? 'var(--success)' : 'var(--danger)'}">${passing === emails.length ? '✓' : '✗'}</div>
-        <div class="stat-label">Overall</div>
-      </div>
-      <div class="stat-cell">
-        <div class="stat-value">${emails.length}</div>
-        <div class="stat-label">Emails</div>
-      </div>
-      <div class="stat-cell">
-        <div class="stat-value" style="color:var(--success)">${passing}</div>
-        <div class="stat-label">Passing</div>
-      </div>
-      <div class="stat-cell">
-        <div class="stat-value" style="color:${emails.length - passing > 0 ? 'var(--danger)' : 'var(--success)'}">${emails.length - passing}</div>
-        <div class="stat-label">Attention</div>
-      </div>
-    </div>
-  `;
-
-  const listHtml = emails.map((email, i) => {
-    const isPass  = isEmailPassing(email);
-    const lang    = (email.language?.detected || email.language?.baseLang || '?').toUpperCase();
-    const subject = email.subject || email.filename || 'Untitled';
-    const from    = email.from || email.filename || '';
-    const date    = email.date ? new Date(email.date).toLocaleDateString('en-GB', { day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit' }) : '';
-    const contentPass = (email.contentEval || []).filter(c => c.status === 'pass').length;
-    const contentTotal = (email.contentEval || []).filter(c => c.status !== 'skip').length;
-    const linkPass  = (email.linkResults || []).filter(l => l.ok).length;
-    const linkTotal = (email.linkResults || []).length;
-
+    const note = a.note ? `<div style="font:500 11.5px 'IBM Plex Sans',sans-serif;color:rgba(20,21,26,.4);margin-top:8px;font-style:italic">${esc(a.note)}</div>` : '';
     return `
-      <div class="email-card" onclick="showDetail(emailData[${i}])">
-        <div class="email-status-col">
-          <div class="status-pill ${isPass ? 'pass' : 'fail'}">${isPass ? '✓ Pass' : '✗ Fail'}</div>
+      <div class="assertion-card">
+        <div style="display:flex;align-items:center;gap:10px">
+          <span style="font:600 12px 'IBM Plex Mono',monospace;color:#181920">${esc(a.sectionId)}</span>
+          <span class="badge">${esc(a.match)}</span>
+          <span class="sev-badge" style="background:${esc(a.sevBg)};color:${esc(a.sevFg)}">${esc(a.severity)}</span>
+          <div style="flex:1"></div>
+          <span class="pill-sm" style="background:${esc(a.statusBg)};color:${esc(a.statusFg)}"><span class="pill-sm-dot"></span>${esc(a.statusLabel)}</span>
         </div>
-        <div class="email-info">
-          <div class="email-subject">${escHtml(subject)}</div>
-          <div class="email-from">${escHtml(from)}</div>
-        </div>
-        <div class="email-meta-col">
-          <div class="email-date">${escHtml(date)}</div>
-          <div class="email-scores">
-            <span class="badge badge-lang">${escHtml(lang)}</span>
-            ${contentTotal ? `<span class="score-chip ${contentPass === contentTotal ? 'ok' : 'bad'}">Content ${contentPass}/${contentTotal}</span>` : ''}
-            ${linkTotal ? `<span class="score-chip ${linkPass === linkTotal ? 'ok' : 'bad'}">Links ${linkPass}/${linkTotal}</span>` : ''}
-          </div>
-        </div>
-      </div>
-    `;
+        ${detail}${note}
+      </div>`;
   }).join('');
 
-  setInboxContent(statHtml + `<div class="email-list">${listHtml}</div>`);
+  return `${orphanBanner}<div style="display:flex;flex-direction:column;gap:10px">${cards}</div>`;
+}
 
-  // Expose email data for click handlers
-  window.emailData = emails;
+function renderViolations(run) {
+  if (!run.violations.length) {
+    return `<div style="font:500 13px 'IBM Plex Sans',sans-serif;color:rgba(20,21,26,.4);padding:20px 0">No lint violations found.</div>`;
+  }
+  const cards = run.violations.map(v => {
+    const snippet = v.snippet
+      ? `<div style="background:#faf9f7;border:1px solid rgba(20,21,26,.08);border-radius:6px;padding:8px 11px;font:500 12px 'IBM Plex Mono',monospace;color:rgba(20,21,26,.65);margin-top:8px">${esc(v.snippet)}</div>`
+      : '';
+    return `
+      <div class="violation-card">
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
+          <span class="rule-badge" style="background:${esc(v.sevBg)};color:${esc(v.sevFg)}">${esc(v.ruleId)}</span>
+          <span style="font:600 10px 'IBM Plex Sans',sans-serif;text-transform:uppercase;letter-spacing:.04em;color:rgba(20,21,26,.4)">${esc(v.severity)}</span>
+        </div>
+        <div style="font:500 13px/1.5 'IBM Plex Sans',sans-serif;color:#181920">${esc(v.message)}</div>
+        ${snippet}
+      </div>`;
+  }).join('');
+  return `<div style="display:flex;flex-direction:column;gap:10px">${cards}</div>`;
+}
 
-  // Update sidebar badge
-  const badge = document.getElementById('inboxBadge');
-  const failing = emails.length - passing;
-  if (failing > 0) {
-    badge.textContent = failing;
-    badge.className = 'nav-badge danger';
-    badge.style.display = '';
+function renderScreenshots() {
+  return `
+    <div style="display:flex;gap:22px;flex-wrap:wrap;align-items:flex-start">
+      <div>
+        <div style="font:600 11.5px 'IBM Plex Sans',sans-serif;color:rgba(20,21,26,.5);margin-bottom:8px">Desktop · 1024px</div>
+        <div style="width:620px;max-width:70vw;border:1px solid rgba(20,21,26,.1);border-radius:10px;overflow:hidden;box-shadow:0 1px 4px rgba(20,21,26,.06);background:#f0eff0;min-height:200px;display:flex;align-items:center;justify-content:center">
+          <div style="font:500 13px 'IBM Plex Sans',sans-serif;color:rgba(20,21,26,.3);padding:40px">Screenshots not available in prototype</div>
+        </div>
+      </div>
+      <div>
+        <div style="font:600 11.5px 'IBM Plex Sans',sans-serif;color:rgba(20,21,26,.5);margin-bottom:8px">Mobile · 375px</div>
+        <div style="width:375px;border:1px solid rgba(20,21,26,.1);border-radius:10px;overflow:hidden;box-shadow:0 1px 4px rgba(20,21,26,.06);background:#f0eff0;min-height:200px;display:flex;align-items:center;justify-content:center">
+          <div style="font:500 13px 'IBM Plex Sans',sans-serif;color:rgba(20,21,26,.3);padding:40px;text-align:center">Screenshots not available</div>
+        </div>
+      </div>
+    </div>`;
+}
+
+function renderSectionsTab(run) {
+  if (!run.sections || !run.sections.length) {
+    return `<div style="font:500 13px 'IBM Plex Sans',sans-serif;color:rgba(20,21,26,.4);padding:20px 0">No sections data available for this run.</div>`;
+  }
+  const rows = run.sections.map(s => `
+    <div class="sections-row">
+      <div style="font:600 12px 'IBM Plex Mono',monospace;color:#181920">${esc(s.id)}</div>
+      <div style="font:500 12px 'IBM Plex Sans',sans-serif;color:rgba(20,21,26,.6)">${esc(s.kind)}</div>
+      <div style="font:500 12px 'IBM Plex Mono',monospace;color:rgba(20,21,26,.5)">${esc(s.attr)}</div>
+      <div><span class="match-pill" style="background:${esc(s.matchBg)};color:${esc(s.matchFg)}">${esc(s.matchLabel)}</span></div>
+    </div>`).join('');
+  return `
+    <div class="sections-table">
+      <div class="sections-header"><div>Marker id</div><div>Kind</div><div>Attribute</div><div>CSV match</div></div>
+      ${rows}
+    </div>`;
+}
+
+function renderDetail() {
+  const run = state.runs.find(r => r.id === state.selectedRunId) || state.runs[0];
+  const backLink = `<div style="margin-bottom:6px"><a href="#" onclick="backToRuns(event);return false" style="font:600 12px 'IBM Plex Sans',sans-serif;color:rgba(20,21,26,.5)">← Runs</a></div>`;
+  const heading = `
+    <div style="display:flex;align-items:center;gap:12px;margin-top:10px;margin-bottom:4px">
+      ${statusPill(run)}
+      <div style="font:700 19px 'IBM Plex Sans',sans-serif;color:#14151a">${esc(run.subject)}</div>
+    </div>
+    <div style="font:500 12px 'IBM Plex Mono',monospace;color:rgba(20,21,26,.45);margin-bottom:20px">run ${esc(run.shortId)} · ${esc(run.createdAt)} · ${esc(run.durationLabel)}</div>`;
+
+  if (run.isError) {
+    return `
+      ${backLink}${heading}
+      <div style="background:#fff;border:1px solid rgba(20,21,26,.08);border-radius:10px;padding:28px;max-width:640px">
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
+          <span style="width:28px;height:28px;border-radius:8px;background:#fdeceb;color:#d1453d;display:flex;align-items:center;justify-content:center;font:700 14px 'IBM Plex Sans',sans-serif">!</span>
+          <div style="font:700 15px 'IBM Plex Sans',sans-serif;color:#181920">Run failed before checks could start</div>
+        </div>
+        <div style="font:500 13px/1.6 'IBM Plex Sans',sans-serif;color:rgba(20,21,26,.65);margin-bottom:16px">${esc(run.errorMessage)}</div>
+        <div style="background:#faf9f7;border:1px solid rgba(20,21,26,.08);border-radius:8px;padding:14px 16px;font:500 12px/1.7 'IBM Plex Mono',monospace;color:rgba(20,21,26,.6);margin-bottom:18px">
+          sender: ${esc(run.sender)}<br>subject contains: &quot;${esc(run.subjectFilter || '')}&quot;<br>since: ${esc(run.sinceFilter || '')}<br>exit code: 2
+        </div>
+        <div style="display:flex;gap:10px">
+          <button class="mp-btn-primary" onclick="go('new-check')">Edit filters &amp; retry</button>
+          <button class="mp-btn-ghost" onclick="backToRuns(event)">Back to runs</button>
+        </div>
+      </div>`;
+  }
+
+  const metaCards = [
+    { label: 'Sender', value: run.sender },
+    { label: 'CSV brief', value: run.csvPath },
+    { label: 'CSV sha256', value: run.csvSha },
+    { label: 'Source', value: 'IMAP · INBOX' },
+  ].map(c => `
+    <div class="meta-card">
+      <div class="meta-label">${esc(c.label)}</div>
+      <div class="meta-value" title="${esc(c.value)}">${esc(c.value)}</div>
+    </div>`).join('');
+
+  const TABS = [
+    { id: 'assertions', label: 'Assertions' },
+    { id: 'violations', label: 'Lint violations' },
+    { id: 'screenshots', label: 'Screenshots' },
+    { id: 'sections', label: 'Sections' },
+  ];
+  const tabsHtml = TABS.map(t => {
+    const cls = t.id === state.detailTab ? 'mp-tabbtn tab-active' : 'mp-tabbtn tab-idle';
+    return `<button class="${cls}" onclick="setTab('${t.id}')">${esc(t.label)}</button>`;
+  }).join('');
+
+  let tabContent = '';
+  if (state.detailTab === 'assertions') tabContent = renderAssertions(run);
+  else if (state.detailTab === 'violations') tabContent = renderViolations(run);
+  else if (state.detailTab === 'screenshots') tabContent = renderScreenshots();
+  else if (state.detailTab === 'sections') tabContent = renderSectionsTab(run);
+
+  return `
+    ${backLink}${heading}
+    <div class="meta-grid">${metaCards}</div>
+    <div class="tabs-bar">${tabsHtml}</div>
+    ${tabContent}`;
+}
+
+// ─── VIEW: NEW CHECK ───────────────────────────────────────────────────────
+
+function renderPipelineStages() {
+  return PIPELINE_LABELS.map((label, i) => {
+    const done = state.pipelineStep > i;
+    const active = state.pipelineStep === i;
+    const color = done ? '#181920' : (active ? '#4f5bd5' : 'rgba(20,21,26,.35)');
+    const bg = done ? '#eafaf3' : (active ? '#e7e9fc' : 'rgba(20,21,26,.06)');
+    const fg = done ? '#12876a' : '#4f5bd5';
+    const icon = done ? '✓' : (active ? '…' : '');
+    return `
+      <div class="pipeline-item" style="color:${color}">
+        <span class="pipeline-icon" style="background:${bg};color:${fg}">${icon}</span>
+        ${esc(label)}
+      </div>`;
+  }).join('');
+}
+
+function renderNewCheck() {
+  const inboxFields = state.source === 'inbox' ? `
+    <div style="display:flex;flex-direction:column;gap:14px">
+      <div>
+        <div style="font:600 12px 'IBM Plex Sans',sans-serif;color:#181920;margin-bottom:6px">Sender <span style="color:rgba(20,21,26,.4);font-weight:500">required</span></div>
+        <input class="mp-input" id="inp-sender" placeholder="noreply@brightpath-travel.com" value="${esc(state.sender)}" oninput="state.sender=this.value">
+      </div>
+      <div style="display:flex;gap:12px">
+        <div style="flex:1">
+          <div style="font:600 12px 'IBM Plex Sans',sans-serif;color:#181920;margin-bottom:6px">Subject contains</div>
+          <input class="mp-input" id="inp-subject" placeholder="Summer Sale" value="${esc(state.subject)}" oninput="state.subject=this.value">
+        </div>
+        <div style="flex:1">
+          <div style="font:600 12px 'IBM Plex Sans',sans-serif;color:#181920;margin-bottom:6px">Since</div>
+          <input class="mp-input" id="inp-since" placeholder="2026-07-01" value="${esc(state.since)}" oninput="state.since=this.value">
+        </div>
+      </div>
+    </div>` : `
+    <div>
+      <div style="font:600 12px 'IBM Plex Sans',sans-serif;color:#181920;margin-bottom:6px">HTML file path</div>
+      <input class="mp-input" placeholder="fixtures/summer-sale.html">
+    </div>`;
+
+  const pipeline = state.checkRunning ? `
+    <div style="margin-top:6px;padding-top:16px;border-top:1px solid rgba(20,21,26,.08);display:flex;flex-direction:column;gap:8px">
+      ${renderPipelineStages()}
+    </div>` : '';
+
+  return `
+    <div style="font:700 22px 'IBM Plex Sans',sans-serif;color:#14151a;margin-bottom:4px">New check</div>
+    <div style="font:500 13px 'IBM Plex Sans',sans-serif;color:rgba(20,21,26,.5);margin-bottom:22px">Runs the full pipeline: ingest → fetch → parse → verify → lint → render → store</div>
+    <div style="background:#fff;border:1px solid rgba(20,21,26,.08);border-radius:10px;padding:24px;max-width:560px;display:flex;flex-direction:column;gap:16px">
+      <div>
+        <div style="font:600 12px 'IBM Plex Sans',sans-serif;color:#181920;margin-bottom:6px">CSV brief</div>
+        <input class="mp-input" value="briefs/summer-sale.csv" readonly>
+      </div>
+      <div style="display:flex;gap:16px;font:500 12.5px 'IBM Plex Sans',sans-serif;color:#181920">
+        <label style="display:flex;align-items:center;gap:6px;cursor:pointer">
+          <input type="radio" name="mp-source" ${state.source === 'inbox' ? 'checked' : ''} onchange="setSource('inbox')"> Connected inbox (IMAP)
+        </label>
+        <label style="display:flex;align-items:center;gap:6px;cursor:pointer">
+          <input type="radio" name="mp-source" ${state.source === 'file' ? 'checked' : ''} onchange="setSource('file')"> Local HTML file
+        </label>
+      </div>
+      ${inboxFields}
+      <div style="display:flex;align-items:center;gap:12px;margin-top:6px">
+        <button class="mp-btn-primary" ${state.checkRunning ? 'disabled style="opacity:.85"' : ''} onclick="startCheck()">${state.checkRunning ? 'Running…' : 'Run check'}</button>
+        <span style="font:500 11.5px 'IBM Plex Mono',monospace;color:rgba(20,21,26,.4)">mailproof check --csv briefs/summer-sale.csv</span>
+      </div>
+      ${pipeline}
+    </div>`;
+}
+
+// ─── VIEW: SECTIONS INSPECTOR ──────────────────────────────────────────────
+
+function renderSectionsInspector() {
+  const run = state.runs.find(r => r.id === state.selectedRunId) || state.runs[0];
+  const sections = (run && run.sections && run.sections.length) ? run.sections : SEED_RUNS[0].sections;
+
+  const blockCount = sections.filter(s => s.kind === 'block').length;
+  const attrCount = sections.filter(s => s.kind === 'attr').length;
+  const orphanCount = sections.filter(s => s.csvStatus === 'orphan').length;
+
+  const orphanCard = orphanCount > 0 ? `
+    <div class="stat-card" style="background:#fdf3e4;border-color:rgba(185,116,10,.25)">
+      <div class="stat-num" style="color:#7a4d08">${orphanCount}</div>
+      <div class="stat-label" style="color:#7a4d08">orphan (no CSV row)</div>
+    </div>` : '';
+
+  const rows = sections.map(s => `
+    <div class="sections-row">
+      <div style="font:600 12px 'IBM Plex Mono',monospace;color:#181920">${esc(s.id)}</div>
+      <div style="font:500 12px 'IBM Plex Sans',sans-serif;color:rgba(20,21,26,.6)">${esc(s.kind)}</div>
+      <div style="font:500 12px 'IBM Plex Mono',monospace;color:rgba(20,21,26,.5)">${esc(s.attr)}</div>
+      <div><span class="match-pill" style="background:${esc(s.matchBg)};color:${esc(s.matchFg)}">${esc(s.matchLabel)}</span></div>
+    </div>`).join('');
+
+  return `
+    <div style="font:700 22px 'IBM Plex Sans',sans-serif;color:#14151a;margin-bottom:4px">Sections inspector</div>
+    <div style="font:500 13px 'IBM Plex Sans',sans-serif;color:rgba(20,21,26,.5);margin-bottom:20px">See every <span style="font-family:'IBM Plex Mono',monospace">mp:start</span>/<span style="font-family:'IBM Plex Mono',monospace">mp:attr</span> marker in a template — helps authors check coverage before a run.</div>
+    <div style="display:flex;gap:10px;margin-bottom:18px;max-width:640px">
+      <input class="mp-input" value="fixtures/summer-sale.html" readonly>
+      <button class="mp-btn-ghost" style="flex:none">Inspect</button>
+    </div>
+    <div style="display:flex;gap:12px;margin-bottom:18px">
+      <div class="stat-card">
+        <div class="stat-num">${sections.length}</div>
+        <div class="stat-label">sections found</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-num">${blockCount} / ${attrCount}</div>
+        <div class="stat-label">block / attr</div>
+      </div>
+      ${orphanCard}
+    </div>
+    <div class="sections-table">
+      <div class="sections-header"><div>Marker id</div><div>Kind</div><div>Attribute</div><div>CSV match</div></div>
+      ${rows}
+    </div>`;
+}
+
+// ─── RENDER ────────────────────────────────────────────────────────────────
+
+function render() {
+  const main = document.getElementById('main');
+  if (!main) return;
+
+  if (state.view === 'runs') main.innerHTML = renderRunsList();
+  else if (state.view === 'detail') main.innerHTML = renderDetail();
+  else if (state.view === 'new-check') main.innerHTML = renderNewCheck();
+  else if (state.view === 'sections') main.innerHTML = renderSectionsInspector();
+
+  const isRuns = state.view === 'runs' || state.view === 'detail';
+  document.getElementById('nav-runs').className = 'mp-navbtn ' + (isRuns ? 'nav-active' : 'nav-idle');
+  document.getElementById('nav-newcheck').className = 'mp-navbtn ' + (state.view === 'new-check' ? 'nav-active' : 'nav-idle');
+  document.getElementById('nav-sections').className = 'mp-navbtn ' + (state.view === 'sections' ? 'nav-active' : 'nav-idle');
+}
+
+// ─── ACTIONS ───────────────────────────────────────────────────────────────
+
+function go(view) { state.view = view; render(); }
+
+function openRun(id) {
+  state.selectedRunId = id;
+  state.view = 'detail';
+  state.detailTab = 'assertions';
+  render();
+}
+
+function backToRuns(e) {
+  if (e && e.preventDefault) e.preventDefault();
+  state.view = 'runs';
+  render();
+}
+
+function setTab(id) { state.detailTab = id; render(); }
+
+function setSource(s) { state.source = s; render(); }
+
+function startCheck() {
+  if (state.checkRunning) return;
+  // Capture input values before re-render wipes them
+  const sender = document.getElementById('inp-sender')?.value ?? state.sender;
+  const subject = document.getElementById('inp-subject')?.value ?? state.subject;
+  const since = document.getElementById('inp-since')?.value ?? state.since;
+  state.sender = sender;
+  state.subject = subject;
+  state.since = since;
+  state.checkRunning = true;
+  state.pipelineStep = 0;
+  render();
+
+  if (state.source === 'inbox') {
+    runInboxScan(sender, subject, since);
   } else {
-    badge.textContent = emails.length;
-    badge.className = 'nav-badge';
-    badge.style.display = emails.length > 0 ? '' : 'none';
-  }
-}
-
-function isEmailPassing(email) {
-  const s = email.summary;
-  if (s) return s.overall === 'pass';
-  const evals = email.contentEval || [];
-  const links = email.linkResults || [];
-  const contentOk = evals.every(e => e.status === 'pass' || e.status === 'skip');
-  const linksOk   = links.every(l => l.ok);
-  return contentOk && linksOk;
-}
-
-function updateSidebar(data) {
-  const emails = data.emails || data.results || [];
-  const container = document.getElementById('sidebarInbox');
-  if (!emails.length) {
-    container.innerHTML = `<div style="padding:10px 12px; font-size:12px; color:rgba(255,255,255,.3);">No emails found</div>`;
-    return;
-  }
-  container.innerHTML = emails.slice(0, 8).map((email, i) => {
-    const isPass  = isEmailPassing(email);
-    const subject = email.subject || email.filename || 'Untitled';
-    const date    = email.date ? new Date(email.date).toLocaleDateString('en-GB', { day:'2-digit', month:'short' }) : '';
-    return `
-      <div class="inbox-item ${isPass ? '' : 'unread'}" onclick="showDetail(emailData[${i}])">
-        <div class="inbox-item-row">
-          ${!isPass ? '<div class="inbox-dot"></div>' : '<div style="width:12px"></div>'}
-          <div style="min-width:0">
-            <div class="inbox-subject">${escHtml(subject)}</div>
-            <div class="inbox-meta">
-              <span class="inbox-from">${isPass ? '✓ Pass' : '✗ Fail'}</span>
-              <span class="inbox-date">${escHtml(date)}</span>
-            </div>
-          </div>
-        </div>
-      </div>
-    `;
-  }).join('');
-}
-
-// ── Detail view ───────────────────────────────────────────────────────────────
-function renderDetail(email) {
-  const isPass  = isEmailPassing(email);
-  const lang    = email.language?.detected || email.language?.baseLang || '?';
-  const conf    = Math.round((email.language?.confidence || 0) * 100);
-  const subject = email.subject || email.filename || 'Untitled';
-
-  document.getElementById('detailSubject').textContent = subject;
-  document.getElementById('detailBadge').innerHTML = `<span class="badge ${isPass ? 'badge-pass' : 'badge-fail'}">${isPass ? '✓ PASS' : '✗ FAIL'}</span>`;
-  document.getElementById('detailLangBadge').innerHTML = `<span class="badge badge-lang">🌐 ${escHtml(lang.toUpperCase())} <span style="font-weight:400;opacity:.75">${conf}%</span></span>`;
-
-  // Main: tabs
-  const hasContent = (email.contentEval || []).length > 0;
-  const hasLinks   = (email.linkResults  || []).length > 0;
-  const ec = email.extractedContent || {};
-
-  const contentTab  = buildContentPanel(email);
-  const linksTab    = hasLinks ? buildLinksPanel(email) : null;
-  const extractTab  = buildExtractedPanel(email);
-
-  document.getElementById('detailMain').innerHTML = `
-    <div class="card">
-      <div class="tab-bar">
-        <div class="tab active" data-panel="dp-content">📝 Content Checks</div>
-        ${hasLinks ? `<div class="tab" data-panel="dp-links">🔗 Links (${email.linkResults.length})</div>` : ''}
-        <div class="tab" data-panel="dp-extracted">🔬 Extracted Fields</div>
-      </div>
-      <div id="dp-content" class="tab-panel active">${contentTab}</div>
-      ${hasLinks ? `<div id="dp-links" class="tab-panel">${linksTab}</div>` : ''}
-      <div id="dp-extracted" class="tab-panel">${extractTab}</div>
-    </div>
-  `;
-
-  // Wire tabs
-  document.querySelectorAll('#view-detail .tab').forEach(tab => {
-    tab.addEventListener('click', () => {
-      document.querySelectorAll('#view-detail .tab').forEach(t => t.classList.remove('active'));
-      document.querySelectorAll('#view-detail .tab-panel').forEach(p => p.classList.remove('active'));
-      tab.classList.add('active');
-      document.getElementById(tab.dataset.panel).classList.add('active');
+    runPipelineAnimation(() => {
+      state.checkRunning = false;
+      state.pipelineStep = -1;
+      state.view = 'detail';
+      state.selectedRunId = state.runs[0].id;
+      state.detailTab = 'assertions';
+      render();
     });
-  });
-
-  // Sidebar: meta
-  const from = email.from || email.filename || '—';
-  const date = email.date ? new Date(email.date).toLocaleString('en-GB', { dateStyle:'medium', timeStyle:'short' }) : '—';
-  const cPass   = (email.contentEval || []).filter(c => c.status === 'pass').length;
-  const cTotal  = (email.contentEval || []).filter(c => c.status !== 'skip').length;
-  const lPass   = (email.linkResults || []).filter(l => l.ok).length;
-  const lTotal  = (email.linkResults || []).length;
-
-  document.getElementById('detailSidebar').innerHTML = `
-    <div class="card">
-      <div class="card-header">📋 Email Details</div>
-      <div class="card-body" style="font-size:13px; display:flex; flex-direction:column; gap:10px;">
-        <div>
-          <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--text-3);margin-bottom:3px;">From</div>
-          <div style="color:var(--text);word-break:break-all;">${escHtml(from)}</div>
-        </div>
-        <div>
-          <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--text-3);margin-bottom:3px;">Received</div>
-          <div>${escHtml(date)}</div>
-        </div>
-        <div>
-          <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--text-3);margin-bottom:3px;">Locale</div>
-          <span class="badge badge-lang">🌐 ${escHtml(lang.toUpperCase())} ${conf}% confidence</span>
-        </div>
-        ${cTotal ? `
-        <div>
-          <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--text-3);margin-bottom:5px;">Content Score</div>
-          <div class="sim-wrap">
-            <div class="sim-track"><div class="sim-fill ${cPass===cTotal?'high':'low'}" style="width:${Math.round(cPass/cTotal*100)}%"></div></div>
-            <span class="sim-pct" style="color:${cPass===cTotal?'var(--success)':'var(--danger)'}">${cPass}/${cTotal}</span>
-          </div>
-        </div>` : ''}
-        ${lTotal ? `
-        <div>
-          <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--text-3);margin-bottom:5px;">Link Score</div>
-          <div class="sim-wrap">
-            <div class="sim-track"><div class="sim-fill ${lPass===lTotal?'high':'low'}" style="width:${Math.round(lPass/lTotal*100)}%"></div></div>
-            <span class="sim-pct" style="color:${lPass===lTotal?'var(--success)':'var(--danger)'}">${lPass}/${lTotal}</span>
-          </div>
-        </div>` : ''}
-      </div>
-    </div>
-
-    ${(email.language?.scores) ? `
-    <div class="card">
-      <div class="card-header">🌐 Language Detection</div>
-      <div class="card-body" style="font-size:13px;display:flex;flex-direction:column;gap:8px;">
-        ${Object.entries(email.language.scores).sort((a,b) => b[1]-a[1]).map(([l, s]) => {
-          const pct = Math.round(s * 100);
-          return `<div>
-            <div style="display:flex;justify-content:space-between;margin-bottom:3px;">
-              <span style="font-weight:600;text-transform:uppercase;font-size:11px;">${escHtml(l)}</span>
-              <span style="font-size:11px;color:var(--text-3)">${pct}%</span>
-            </div>
-            <div class="sim-track"><div class="sim-fill ${pct>60?'high':pct>30?'medium':'low'}" style="width:${pct}%"></div></div>
-          </div>`;
-        }).join('')}
-      </div>
-    </div>` : ''}
-  `;
-}
-
-// ── Content panel ─────────────────────────────────────────────────────────────
-function buildContentPanel(email) {
-  const evals = email.contentEval || [];
-  if (!evals.length) {
-    return `<p style="color:var(--text-3);font-size:13px;padding:4px 0;">No reference CSV — content accuracy checks skipped. Upload a CSV to enable.</p>`;
   }
-
-  const pass    = evals.filter(x => x.status === 'pass').length;
-  const fail    = evals.filter(x => x.status === 'fail').length;
-  const missing = evals.filter(x => x.status === 'missing').length;
-  const skip    = evals.filter(x => x.status === 'skip').length;
-
-  const rows = evals.map(item => {
-    const pct     = Math.round(item.similarity * 100);
-    const fillCls = pct >= 85 ? 'high' : pct >= 60 ? 'medium' : 'low';
-    const badge   = { pass:'<span class="badge badge-pass">✓ Pass</span>', fail:'<span class="badge badge-fail">✗ Fail</span>', missing:'<span class="badge badge-missing">? Missing</span>', skip:'<span class="badge badge-skip">○ Skip</span>' }[item.status] || '';
-    const simCell = item.similarity > 0
-      ? `<div class="sim-wrap"><div class="sim-track"><div class="sim-fill ${fillCls}" style="width:${pct}%"></div></div><span class="sim-pct" style="color:${pct>=85?'var(--success)':pct>=60?'var(--warn)':'var(--danger)'}">${pct}%</span></div>`
-      : `<span style="color:var(--text-3);font-size:12px;">${escHtml(item.reason||'—')}</span>`;
-    const showDiff = (item.status === 'fail' || item.status === 'missing') && (item.expected || item.extracted);
-
-    return `
-      <tr>
-        <td><code>${escHtml(item.key)}</code></td>
-        <td>${badge}</td>
-        <td>${simCell}</td>
-      </tr>
-      ${showDiff ? `
-      <tr class="diff-row"><td colspan="3">
-        <div class="diff-group">
-          ${item.expected ? `<div class="diff-block diff-expected"><span class="diff-kw">Expected</span>${escHtml(item.expected)}</div>` : ''}
-          ${item.extracted ? `<div class="diff-block diff-got"><span class="diff-kw">Got</span>${escHtml(item.extracted)}</div>` : ''}
-        </div>
-      </td></tr>` : ''}
-    `;
-  }).join('');
-
-  return `
-    <div class="flex-gap" style="margin-bottom:12px;">
-      ${pass    ? `<span class="badge badge-pass">✓ ${pass} passed</span>` : ''}
-      ${fail    ? `<span class="badge badge-fail">✗ ${fail} failed</span>` : ''}
-      ${missing ? `<span class="badge badge-missing">? ${missing} missing</span>` : ''}
-      ${skip    ? `<span class="badge badge-skip">○ ${skip} skipped</span>` : ''}
-    </div>
-    <table class="qa-table">
-      <thead><tr><th style="width:160px">Field</th><th style="width:100px">Status</th><th>Match</th></tr></thead>
-      <tbody>${rows}</tbody>
-    </table>
-  `;
 }
 
-// ── Links panel ───────────────────────────────────────────────────────────────
-function buildLinksPanel(email) {
-  const links = email.linkResults || [];
-  if (!links.length) return `<p style="color:var(--text-3);font-size:13px;">No links found or check was skipped.</p>`;
-
-  const rows = links.map(l => {
-    const ok  = l.ok;
-    const st  = l.error || String(l.status || '—');
-    const url = l.url.length > 70 ? l.url.slice(0,67)+'…' : l.url;
-    return `
-      <tr>
-        <td style="width:24px"><span style="color:${ok?'var(--success)':'var(--danger)'};font-weight:700">${ok?'✓':'✗'}</span></td>
-        <td style="width:60px;font-size:12px;font-weight:700;color:${ok?'var(--success)':'var(--danger)'}">${escHtml(st)}</td>
-        <td><a class="link-url" href="${escHtml(l.url)}" target="_blank" rel="noopener" title="${escHtml(l.url)}">${escHtml(url)}</a></td>
-        <td style="font-size:12px;color:var(--text-3)">${escHtml(l.linkText||'')}</td>
-      </tr>
-    `;
-  }).join('');
-
-  const ok   = links.filter(l => l.ok).length;
-  const fail = links.length - ok;
-
-  return `
-    <div class="flex-gap" style="margin-bottom:12px;">
-      ${ok   ? `<span class="badge badge-pass">✓ ${ok} ok</span>` : ''}
-      ${fail ? `<span class="badge badge-fail">✗ ${fail} broken</span>` : ''}
-    </div>
-    <table class="qa-table">
-      <thead><tr><th></th><th>HTTP</th><th>URL</th><th>Text</th></tr></thead>
-      <tbody>${rows}</tbody>
-    </table>
-  `;
+function runPipelineAnimation(onDone) {
+  const tick = (i) => {
+    if (i >= PIPELINE_LABELS.length) { setTimeout(onDone, 350); return; }
+    state.pipelineStep = i;
+    render();
+    setTimeout(() => tick(i + 1), 260);
+  };
+  tick(0);
 }
 
-// ── Extracted fields panel ─────────────────────────────────────────────────────
-function buildExtractedPanel(email) {
-  const ec = email.extractedContent || {};
-  const ctas = email.allCtas || [];
-  const fields = [
-    { k:'Subject Line',   v: ec.subject_line },
-    { k:'H1 / Headline',  v: ec.h1_text },
-    { k:'CTA (Primary)',  v: ec.cta_primary_label },
-    { k:'Hero Image Alt', v: ec.heroimg_alt },
-    { k:'Paragraph',      v: ec.paragraph_text1, wrap: true },
-    { k:'Footer',         v: ec.footer_text },
-  ].filter(f => f.v);
-
-  if (!fields.length && !ctas.length) {
-    return `<p style="color:var(--text-3);font-size:13px;">No content extracted from this template.</p>`;
-  }
-
-  const rows = fields.map(f => `
-    <tr>
-      <td class="fkey">${escHtml(f.k)}</td>
-      <td style="${f.wrap?'white-space:pre-wrap':''}">${escHtml(f.v)}</td>
-    </tr>
-  `).join('');
-
-  const ctaRow = ctas.length ? `
-    <tr>
-      <td class="fkey">All CTAs (${ctas.length})</td>
-      <td class="pill-row">${ctas.map((c,i) => `<span class="badge ${i===0?'badge-lang':'badge-skip'}">${i===0?'★ ':''}${escHtml(c.text)}</span>`).join('')}</td>
-    </tr>
-  ` : '';
-
-  return `<table class="fields-table"><tbody>${rows}${ctaRow}</tbody></table>`;
-}
-
-// ── Run QA (file upload) ──────────────────────────────────────────────────────
-async function runQA() {
-  const btn  = document.getElementById('runBtn');
-  const icon = document.getElementById('runIcon');
-  const text = document.getElementById('runText');
-  btn.disabled = true;
-  icon.innerHTML = '<div class="spinner"></div>';
-  text.textContent = 'Running…';
-  document.getElementById('scanStatus').textContent = '';
-  document.getElementById('scanResults').innerHTML = `
-    <div class="loading-overlay"><div class="spinner-lg"></div><div style="font-size:14px;font-weight:600">Running QA checks…</div></div>
-  `;
+async function runInboxScan(sender, subject, since) {
+  let step = 0;
+  const adv = setInterval(() => {
+    if (step < 3) { state.pipelineStep = step++; render(); }
+  }, 300);
 
   try {
-    const fd = new FormData();
-    htmlFiles.forEach(f => fd.append('emailHtml', f));
-    if (csvFile) fd.append('referenceCsv', csvFile);
-    fd.append('subjectLine',   document.getElementById('subjectLine').value.trim());
-    fd.append('threshold',     document.getElementById('threshold').value);
-    fd.append('skipLinkCheck', document.getElementById('skipLinks').checked);
-    fd.append('locale',        document.getElementById('localeOverride').value.trim());
+    const resp = await fetch('/api/scan-inbox', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sender, subject, since }),
+    });
+    clearInterval(adv);
+    state.pipelineStep = 3;
+    render();
 
-    const resp = await fetch('/api/run-qa', { method: 'POST', body: fd });
     const data = await resp.json();
-    if (!resp.ok) throw new Error(data.error || 'QA failed');
+    if (!resp.ok || !data.success) throw new Error(data.error || 'Scan failed');
 
-    lastReport = data;
-    renderScanResults(data);
-    showToast('QA complete', 'success');
-    document.getElementById('scanStatus').textContent = `Last run: ${new Date().toLocaleTimeString()}`;
-
+    runPipelineAnimation(() => {
+      const newRun = mapScanResultToRun(data);
+      state.runs = [newRun, ...state.runs];
+      state.checkRunning = false;
+      state.pipelineStep = -1;
+      state.view = 'detail';
+      state.selectedRunId = newRun.id;
+      state.detailTab = 'assertions';
+      render();
+    });
   } catch (err) {
-    document.getElementById('scanResults').innerHTML = `
-      <div class="notice warn">⚠️ ${escHtml(err.message)}</div>
-    `;
-    showToast(err.message, 'error');
-  } finally {
-    btn.disabled = false;
-    icon.textContent = '▶';
-    text.textContent = 'Run QA';
+    clearInterval(adv);
+    const id = 'err-' + Date.now();
+    const errRun = {
+      id, shortId: id.slice(-8), status: 'error',
+      statusLabel: STATUS_META.error.label, statusBg: STATUS_META.error.bg, statusFg: STATUS_META.error.fg,
+      createdAt: fmtDate(), durationLabel: '—',
+      sender: sender || '(unknown)', subject: '(no message found)',
+      subjectFilter: subject, sinceFilter: since,
+      csvPath: 'briefs/summer-sale.csv', csvSha: '—',
+      assertTotal: 0, assertPassed: 0, errCount: 0, warnCount: 0,
+      isError: true, isNotError: false,
+      errorMessage: err.message,
+      assertSummary: '—', violationSummary: '—',
+      assertions: [], violations: [], sections: [],
+    };
+    state.runs = [errRun, ...state.runs];
+    state.checkRunning = false;
+    state.pipelineStep = -1;
+    state.view = 'detail';
+    state.selectedRunId = id;
+    state.detailTab = 'assertions';
+    render();
   }
 }
 
-function renderScanResults(data) {
-  const results = data.results || [];
-  if (!results.length && data.csvOnly) {
-    const s = data.summary;
-    document.getElementById('scanResults').innerHTML = `
-      <div class="card">
-        <div class="card-header">📋 CSV Analysis</div>
-        <div class="card-body">
-          <div class="notice success">✓ CSV loaded with ${s.locales?.length||0} locales. Upload an HTML email to start checks.</div>
-          <div class="pill-row mt-3">${(s.locales||[]).map(l=>`<span class="badge badge-lang">${escHtml(l)}</span>`).join('')}</div>
-        </div>
-      </div>
-    `;
-    return;
-  }
+function mapScanResultToRun(data) {
+  const emails = data.emails || data.results || [];
+  const first = emails[0] || {};
+  const summary = first.summary || {};
+  const assertPassed = summary.contentPass || 0;
+  const assertTotal = summary.contentTotal || 0;
+  const status = summary.overall === 'pass' ? 'passed' : 'failed';
+  const sm = STATUS_META[status];
 
-  // Store for click
-  window.emailData = results;
-  document.getElementById('scanResults').innerHTML = `
-    <div class="email-list">
-      ${results.map((r, i) => {
-        const isPass = isEmailPassing(r);
-        const cPass  = (r.contentEval||[]).filter(c=>c.status==='pass').length;
-        const cTotal = (r.contentEval||[]).filter(c=>c.status!=='skip').length;
-        const lPass  = (r.linkResults||[]).filter(l=>l.ok).length;
-        const lTotal = (r.linkResults||[]).length;
-        const lang   = (r.language?.detected||'?').toUpperCase();
-        return `
-          <div class="email-card" onclick="showDetail(emailData[${i}])">
-            <div class="email-status-col">
-              <div class="status-pill ${isPass?'pass':'fail'}">${isPass?'✓ Pass':'✗ Fail'}</div>
-            </div>
-            <div class="email-info">
-              <div class="email-subject">${escHtml(r.filename||r.subject||'Untitled')}</div>
-              <div class="email-from">${escHtml(r.subject||'')}</div>
-            </div>
-            <div class="email-meta-col">
-              <div class="email-scores">
-                <span class="badge badge-lang">${escHtml(lang)}</span>
-                ${cTotal ? `<span class="score-chip ${cPass===cTotal?'ok':'bad'}">Content ${cPass}/${cTotal}</span>` : ''}
-                ${lTotal ? `<span class="score-chip ${lPass===lTotal?'ok':'bad'}">Links ${lPass}/${lTotal}</span>` : ''}
-              </div>
-            </div>
-          </div>
-        `;
-      }).join('')}
-    </div>
-  `;
-}
-
-// ── Drop zones ────────────────────────────────────────────────────────────────
-function setupDz(dzId, inputId, labelId, type) {
-  const dz    = document.getElementById(dzId);
-  const input = document.getElementById(inputId);
-  const label = document.getElementById(labelId);
-
-  dz.addEventListener('dragover',  e => { e.preventDefault(); dz.classList.add('drag-over'); });
-  dz.addEventListener('dragleave', () => dz.classList.remove('drag-over'));
-  dz.addEventListener('drop', e => {
-    e.preventDefault(); dz.classList.remove('drag-over');
-    const files = Array.from(e.dataTransfer.files).filter(f => type==='html' ? /\.html?$/i.test(f.name) : /\.csv$/i.test(f.name));
-    if (files.length) applyFiles(files, type, dz, label);
+  const assertions = (first.contentEval || []).map(e => {
+    const aStatus = e.status === 'pass' ? 'pass' : (e.status === 'missing' ? 'missing_section' : 'fail');
+    return decorateAssertion({ sectionId: e.key, expected: e.expected || '', actual: e.extracted || '', match: 'normalized', severity: 'error', status: aStatus, note: e.reason || null });
   });
-  input.addEventListener('change', e => {
-    const files = Array.from(e.target.files);
-    if (files.length) applyFiles(files, type, dz, label);
-  });
+  const violations = (first.linkResults || []).filter(l => !l.ok).map(l =>
+    decorateViolation({ ruleId: 'LINK' + (l.status || '0'), severity: 'error', message: `Link check failed: ${l.url} — ${l.error || l.status}`, snippet: null })
+  );
+
+  const id = 'live-' + Date.now();
+  return {
+    id, shortId: id.slice(-8), status,
+    statusLabel: sm.label, statusBg: sm.bg, statusFg: sm.fg,
+    createdAt: fmtDate(), durationLabel: '—',
+    sender: first.from || first.sender || '(inbox)', subject: first.subject || '(inbox scan)',
+    csvPath: 'briefs/summer-sale.csv', csvSha: '—',
+    assertTotal, assertPassed, errCount: assertions.filter(a => a.status === 'fail').length, warnCount: violations.filter(v => v.severity === 'warning').length,
+    hasAnnotations: false, hasOrphan: false, isError: false, isNotError: true,
+    assertSummary: `${assertPassed} / ${assertTotal} passed`,
+    violationSummary: `${violations.filter(v=>v.severity==='error').length} errors, ${violations.filter(v=>v.severity==='warning').length} warnings`,
+    assertions, violations, sections: [],
+  };
 }
 
-function applyFiles(files, type, dz, label) {
-  if (type === 'html') { htmlFiles = files; label.innerHTML = `✓ ${escHtml(files.length===1?files[0].name:`${files.length} files`)} <button class="upload-clear" onclick="clearDz('html')">✕</button>`; }
-  else                 { csvFile  = files[0]; label.innerHTML = `✓ ${escHtml(files[0].name)} <button class="upload-clear" onclick="clearDz('csv')">✕</button>`; }
-  dz.classList.add('filled');
-  label.classList.add('show');
-}
-
-function clearDz(type) {
-  if (type === 'html') { htmlFiles=[]; resetDz('dzHtml','htmlLabel','inputHtml'); }
-  else                  { csvFile=null; resetDz('dzCsv','csvLabel','inputCsv'); }
-}
-function resetDz(dzId, labelId, inputId) {
-  document.getElementById(dzId).classList.remove('filled');
-  const l = document.getElementById(labelId); l.innerHTML=''; l.classList.remove('show');
-  document.getElementById(inputId).value='';
-}
-
-setupDz('dzHtml', 'inputHtml', 'htmlLabel', 'html');
-setupDz('dzCsv',  'inputCsv',  'csvLabel',  'csv');
-
-// ── Download report ────────────────────────────────────────────────────────────
-function downloadReport() {
-  if (!lastReport) return;
-  const ts   = new Date().toISOString().slice(0,19).replace(/[:.]/g,'-');
-  const blob = new Blob([JSON.stringify(lastReport,null,2)], { type:'application/json' });
-  const url  = URL.createObjectURL(blob);
-  Object.assign(document.createElement('a'), { href:url, download:`qa-report-${ts}.json` }).click();
-  URL.revokeObjectURL(url);
-}
-
-// ── Toast ──────────────────────────────────────────────────────────────────────
-function showToast(msg, type='success') {
-  const el = document.getElementById('toast');
-  el.textContent = msg;
-  el.className = `toast ${type} show`;
-  clearTimeout(el._t);
-  el._t = setTimeout(() => el.classList.remove('show'), 3500);
-}
-
-// ── Helpers ────────────────────────────────────────────────────────────────────
-function escHtml(s) {
-  if (s==null) return '';
-  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-}
-
-// ── Init ──────────────────────────────────────────────────────────────────────
-checkGmailStatus();
+// ─── BOOT ──────────────────────────────────────────────────────────────────
+render();
 </script>
 </body>
 </html>
