@@ -3,192 +3,390 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Email QA Tool</title>
+  <title>MailProof — Email QA</title>
   <style>
-    /* ── Design tokens ─────────────────────────────────────── */
+    /* ── Tokens ──────────────────────────────────────────────── */
     :root {
-      --primary:        #4f46e5;
-      --primary-hover:  #4338ca;
-      --primary-light:  #eef2ff;
-      --success:        #059669;
+      --brand:          #0f172a;
+      --brand-surface:  #1e293b;
+      --accent:         #6366f1;
+      --accent-hover:   #4f46e5;
+      --accent-light:   #eef2ff;
+      --success:        #10b981;
       --success-bg:     #d1fae5;
-      --danger:         #dc2626;
+      --danger:         #ef4444;
       --danger-bg:      #fee2e2;
-      --warn:           #d97706;
+      --warn:           #f59e0b;
       --warn-bg:        #fef3c7;
-      --muted:          #6b7280;
-      --muted-bg:       #f3f4f6;
-      --bg:             #f1f5f9;
+      --muted:          #64748b;
+      --muted-bg:       #f1f5f9;
+      --bg:             #f8fafc;
       --surface:        #ffffff;
       --border:         #e2e8f0;
       --text:           #0f172a;
       --text-2:         #475569;
       --text-3:         #94a3b8;
-      --shadow-sm:      0 1px 2px rgba(0,0,0,.06);
-      --shadow:         0 1px 3px rgba(0,0,0,.08), 0 1px 2px rgba(0,0,0,.05);
-      --shadow-md:      0 4px 6px -1px rgba(0,0,0,.07), 0 2px 4px rgba(0,0,0,.04);
-      --radius:         10px;
-      --radius-sm:      6px;
+      --sidebar-w:      260px;
+      --header-h:       56px;
+      --radius:         8px;
+      --radius-sm:      5px;
+      --shadow:         0 1px 3px rgba(0,0,0,.08), 0 1px 2px rgba(0,0,0,.04);
+      --shadow-md:      0 4px 12px rgba(0,0,0,.08);
     }
 
-    /* ── Reset ─────────────────────────────────────────────── */
+    /* ── Reset ───────────────────────────────────────────────── */
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      font-size: 14px;
-      line-height: 1.5;
-      min-height: 100vh;
-    }
-    a { color: var(--primary); text-decoration: none; }
-    a:hover { text-decoration: underline; }
-    code { font-family: 'SF Mono', 'Cascadia Code', 'Fira Code', monospace; font-size: 12px; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: var(--bg); color: var(--text); font-size: 14px; line-height: 1.5; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+    button { cursor: pointer; font-family: inherit; }
+    input, select, textarea { font-family: inherit; }
+    code { font-family: 'SF Mono', 'Cascadia Code', monospace; font-size: 12px; }
 
-    /* ── Header ────────────────────────────────────────────── */
-    .header {
-      background: var(--primary);
-      color: #fff;
-      padding: 0 32px;
-      height: 60px;
+    /* ── Top Header ──────────────────────────────────────────── */
+    .topbar {
+      height: var(--header-h);
+      background: var(--brand);
       display: flex;
       align-items: center;
-      gap: 14px;
-      box-shadow: var(--shadow-md);
-      position: sticky;
-      top: 0;
-      z-index: 50;
+      padding: 0 20px;
+      gap: 16px;
+      flex-shrink: 0;
+      border-bottom: 1px solid rgba(255,255,255,.06);
+      z-index: 40;
     }
-    .header-logo { font-size: 22px; }
-    .header-title { font-size: 17px; font-weight: 700; letter-spacing: -0.3px; }
-    .header-sub   { font-size: 12px; opacity: .72; margin-top: 1px; }
+    .topbar-logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: #fff;
+      text-decoration: none;
+    }
+    .topbar-logo-mark {
+      width: 30px; height: 30px;
+      background: var(--accent);
+      border-radius: 7px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      font-weight: 900;
+      color: #fff;
+      letter-spacing: -1px;
+    }
+    .topbar-name { font-size: 15px; font-weight: 700; color: #fff; letter-spacing: -.3px; }
+    .topbar-divider { width: 1px; height: 20px; background: rgba(255,255,255,.15); margin: 0 4px; }
+    .topbar-sub { font-size: 12px; color: rgba(255,255,255,.45); }
+    .topbar-spacer { flex: 1; }
+    .topbar-status {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: rgba(255,255,255,.5);
+    }
+    .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--text-3); }
+    .status-dot.connected { background: var(--success); box-shadow: 0 0 0 3px rgba(16,185,129,.25); }
 
-    /* ── Layout ─────────────────────────────────────────────── */
-    .main { max-width: 1100px; margin: 0 auto; padding: 28px 20px 60px; }
+    /* ── Shell ───────────────────────────────────────────────── */
+    .shell { display: flex; flex: 1; overflow: hidden; }
 
-    /* ── Card ───────────────────────────────────────────────── */
-    .card {
+    /* ── Sidebar ─────────────────────────────────────────────── */
+    .sidebar {
+      width: var(--sidebar-w);
+      background: var(--brand-surface);
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+      flex-shrink: 0;
+      border-right: 1px solid rgba(255,255,255,.06);
+    }
+    .sidebar-section { padding: 16px 12px 8px; }
+    .sidebar-label {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .08em;
+      color: rgba(255,255,255,.3);
+      padding: 0 8px;
+      margin-bottom: 4px;
+    }
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 10px;
+      border-radius: var(--radius-sm);
+      color: rgba(255,255,255,.6);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background .12s, color .12s;
+      border: none;
+      background: none;
+      width: 100%;
+      text-align: left;
+    }
+    .nav-item:hover { background: rgba(255,255,255,.06); color: rgba(255,255,255,.9); }
+    .nav-item.active { background: rgba(99,102,241,.25); color: #fff; }
+    .nav-item.active .nav-icon { color: var(--accent); }
+    .nav-icon { font-size: 15px; flex-shrink: 0; width: 18px; text-align: center; }
+    .nav-badge {
+      margin-left: auto;
+      background: var(--accent);
+      color: #fff;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 999px;
+      min-width: 18px;
+      text-align: center;
+    }
+    .nav-badge.danger { background: var(--danger); }
+
+    .sidebar-inbox-preview {
+      margin-top: 8px;
+      flex: 1;
+      overflow-y: auto;
+    }
+    .inbox-item {
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: background .12s;
+      margin: 2px 4px;
+    }
+    .inbox-item:hover { background: rgba(255,255,255,.06); }
+    .inbox-item.active { background: rgba(99,102,241,.2); }
+    .inbox-item.unread .inbox-subject { font-weight: 700; color: #fff; }
+    .inbox-subject {
+      font-size: 12px;
+      color: rgba(255,255,255,.7);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-bottom: 2px;
+    }
+    .inbox-meta { display: flex; justify-content: space-between; align-items: center; }
+    .inbox-from { font-size: 10px; color: rgba(255,255,255,.35); }
+    .inbox-date { font-size: 10px; color: rgba(255,255,255,.3); }
+    .inbox-dot {
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: var(--accent);
+      flex-shrink: 0;
+      margin-right: 6px;
+    }
+    .inbox-item-row { display: flex; align-items: flex-start; }
+
+    /* ── Main content ────────────────────────────────────────── */
+    .content { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+
+    /* ── View panels ─────────────────────────────────────────── */
+    .view { display: none; flex: 1; overflow-y: auto; }
+    .view.active { display: flex; flex-direction: column; }
+
+    /* ────────────────────── INBOX VIEW ─────────────────────── */
+    .inbox-toolbar {
+      padding: 16px 24px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: var(--surface);
+      flex-shrink: 0;
+    }
+    .inbox-title { font-size: 16px; font-weight: 700; flex: 1; }
+    .inbox-main { padding: 20px 24px; flex: 1; }
+
+    /* Email list */
+    .email-list { display: flex; flex-direction: column; gap: 10px; }
+    .email-card {
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius);
-      padding: 22px 24px;
-      box-shadow: var(--shadow);
-      margin-bottom: 18px;
-    }
-    .card-title {
-      font-size: 13px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: .06em;
-      color: var(--text-2);
-      margin-bottom: 18px;
+      padding: 16px 18px;
       display: flex;
       align-items: center;
-      gap: 7px;
-    }
-
-    /* ── Drop zones ─────────────────────────────────────────── */
-    .upload-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-    @media (max-width: 600px) { .upload-row { grid-template-columns: 1fr; } }
-
-    .dz-label { font-size: 13px; font-weight: 600; color: var(--text-2); margin-bottom: 8px; }
-    .dz-hint  { font-size: 11px; color: var(--text-3); margin-top: 2px; }
-
-    .drop-zone {
-      border: 2px dashed var(--border);
-      border-radius: var(--radius-sm);
-      padding: 28px 16px;
-      text-align: center;
+      gap: 16px;
+      box-shadow: var(--shadow);
       cursor: pointer;
+      transition: box-shadow .15s, border-color .15s;
+    }
+    .email-card:hover { box-shadow: var(--shadow-md); border-color: var(--accent); }
+    .email-card.selected { border-color: var(--accent); background: var(--accent-light); }
+    .email-status-col { flex-shrink: 0; }
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .status-pill.pass { background: var(--success-bg); color: var(--success); }
+    .status-pill.fail { background: var(--danger-bg); color: var(--danger); }
+    .status-pill.pending { background: var(--warn-bg); color: var(--warn); }
+    .email-info { flex: 1; min-width: 0; }
+    .email-subject { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .email-from { font-size: 12px; color: var(--text-3); margin-top: 2px; }
+    .email-meta-col {
+      flex-shrink: 0;
+      text-align: right;
+    }
+    .email-date { font-size: 12px; color: var(--text-3); }
+    .email-scores { display: flex; gap: 6px; margin-top: 4px; justify-content: flex-end; }
+    .score-chip {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-weight: 600;
+    }
+    .score-chip.ok { background: var(--success-bg); color: var(--success); }
+    .score-chip.bad { background: var(--danger-bg); color: var(--danger); }
+    .score-chip.neutral { background: var(--muted-bg); color: var(--muted); }
+
+    /* ────────────────────── SCAN VIEW ──────────────────────── */
+    .scan-toolbar {
+      padding: 16px 24px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: var(--surface);
+      flex-shrink: 0;
+    }
+    .scan-title { font-size: 16px; font-weight: 700; flex: 1; }
+    .scan-main { padding: 20px 24px; flex: 1; display: flex; flex-direction: column; gap: 16px; }
+
+    /* Upload areas */
+    .upload-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    @media (max-width: 700px) { .upload-grid { grid-template-columns: 1fr; } }
+
+    .upload-zone {
+      border: 2px dashed var(--border);
+      border-radius: var(--radius);
+      padding: 24px 16px;
+      text-align: center;
       position: relative;
-      transition: border-color .18s, background .18s;
-      min-height: 130px;
+      transition: border-color .15s, background .15s;
+      cursor: pointer;
+      min-height: 110px;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
       gap: 6px;
     }
-    .drop-zone input[type="file"] {
-      position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%;
-    }
-    .drop-zone:hover, .drop-zone.drag-over { border-color: var(--primary); background: var(--primary-light); }
-    .drop-zone.has-file { border-style: solid; border-color: var(--success); background: #f0fdf4; }
-    .dz-icon { font-size: 28px; }
-    .dz-main { font-size: 13px; font-weight: 600; color: var(--text); }
-    .dz-sub  { font-size: 11px; color: var(--text-3); }
-    .dz-filename {
-      font-size: 12px; font-weight: 600; color: var(--success);
-      display: none; align-items: center; gap: 5px; flex-wrap: wrap; justify-content: center;
-    }
-    .dz-filename.show { display: flex; }
-    .dz-clear {
-      background: none; border: none; color: var(--danger); cursor: pointer;
-      font-size: 13px; padding: 2px 6px; border-radius: 4px; line-height: 1;
-    }
-    .dz-clear:hover { background: var(--danger-bg); }
+    .upload-zone input[type="file"] { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+    .upload-zone:hover, .upload-zone.drag-over { border-color: var(--accent); background: var(--accent-light); }
+    .upload-zone.filled { border-style: solid; border-color: var(--success); background: #f0fdf4; }
+    .upload-icon { font-size: 24px; }
+    .upload-main { font-size: 13px; font-weight: 600; color: var(--text); }
+    .upload-sub { font-size: 11px; color: var(--text-3); }
+    .upload-file-name { font-size: 12px; font-weight: 600; color: var(--success); display: none; align-items: center; gap: 5px; }
+    .upload-file-name.show { display: flex; }
+    .upload-clear { background: none; border: none; color: var(--danger); padding: 1px 5px; border-radius: 3px; }
+    .upload-clear:hover { background: var(--danger-bg); }
 
-    /* ── Options ────────────────────────────────────────────── */
-    .opts-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
-    @media (max-width: 700px) { .opts-grid { grid-template-columns: 1fr 1fr; } }
-    @media (max-width: 480px) { .opts-grid { grid-template-columns: 1fr; } }
+    /* Options */
+    .options-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    @media (max-width: 700px) { .options-grid { grid-template-columns: 1fr 1fr; } }
 
-    .field-label { font-size: 12px; font-weight: 600; color: var(--text-2); display: block; margin-bottom: 5px; }
-    .field-hint  { font-size: 11px; color: var(--text-3); margin-top: 4px; }
+    .field-group { display: flex; flex-direction: column; gap: 4px; }
+    .field-label { font-size: 12px; font-weight: 600; color: var(--text-2); }
+    .field-hint { font-size: 11px; color: var(--text-3); }
 
     input[type="text"], input[type="number"], select {
-      width: 100%; padding: 8px 11px;
-      border: 1px solid var(--border); border-radius: var(--radius-sm);
-      font-size: 13px; color: var(--text); background: var(--surface);
-      transition: border-color .15s, box-shadow .15s;
+      width: 100%;
+      padding: 7px 10px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+      color: var(--text);
+      background: var(--surface);
+      transition: border-color .12s, box-shadow .12s;
     }
     input:focus, select:focus {
-      outline: none; border-color: var(--primary);
-      box-shadow: 0 0 0 3px rgba(79,70,229,.12);
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(99,102,241,.12);
     }
 
-    .check-row { display: flex; align-items: center; gap: 8px; cursor: pointer; margin-top: 14px; }
-    .check-row input[type="checkbox"] { width: 15px; height: 15px; cursor: pointer; accent-color: var(--primary); }
-    .check-row span { font-size: 13px; color: var(--text-2); }
+    .toggle-row { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+    .toggle-row input[type="checkbox"] { width: 14px; height: 14px; accent-color: var(--accent); cursor: pointer; }
+    .toggle-row span { font-size: 13px; color: var(--text-2); }
 
-    /* ── Actions row ────────────────────────────────────────── */
-    .actions { display: flex; align-items: center; gap: 12px; margin-bottom: 24px; flex-wrap: wrap; }
-
-    .btn-primary {
-      background: var(--primary); color: #fff; border: none;
-      padding: 10px 24px; border-radius: var(--radius-sm);
-      font-size: 14px; font-weight: 600; cursor: pointer;
-      display: inline-flex; align-items: center; gap: 8px;
-      transition: background .15s, transform .12s, box-shadow .12s;
-    }
-    .btn-primary:hover:not(:disabled) {
-      background: var(--primary-hover);
-      transform: translateY(-1px); box-shadow: var(--shadow-md);
-    }
-    .btn-primary:disabled { opacity: .55; cursor: not-allowed; transform: none; }
-
-    .btn-outline {
-      background: transparent; color: var(--primary);
-      border: 1.5px solid var(--primary);
-      padding: 9px 18px; border-radius: var(--radius-sm);
-      font-size: 13px; font-weight: 600; cursor: pointer;
-      transition: background .15s;
-      display: inline-flex; align-items: center; gap: 6px;
-    }
-    .btn-outline:hover { background: var(--primary-light); }
-
-    /* ── Spinner ────────────────────────────────────────────── */
-    .spinner {
-      width: 16px; height: 16px;
-      border: 2px solid rgba(255,255,255,.35);
-      border-top-color: #fff;
-      border-radius: 50%;
-      animation: spin .7s linear infinite;
+    /* ────────────────────── DETAIL VIEW ────────────────────── */
+    .detail-toolbar {
+      padding: 12px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--surface);
       flex-shrink: 0;
     }
-    @keyframes spin { to { transform: rotate(360deg); } }
+    .back-btn {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 6px 12px;
+      background: none;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-2);
+      transition: background .12s;
+    }
+    .back-btn:hover { background: var(--muted-bg); }
+    .detail-subject { font-size: 14px; font-weight: 700; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .detail-body { display: flex; flex: 1; overflow: hidden; }
+    .detail-main { flex: 1; overflow-y: auto; padding: 20px 24px; display: flex; flex-direction: column; gap: 16px; }
+    .detail-sidebar { width: 320px; border-left: 1px solid var(--border); overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; flex-shrink: 0; }
 
-    /* ── Badge ──────────────────────────────────────────────── */
+    /* ── Cards ───────────────────────────────────────────────── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+    .card-header {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .06em;
+      color: var(--text-2);
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      background: var(--bg);
+    }
+    .card-body { padding: 16px; }
+
+    /* ── Summary stat row ────────────────────────────────────── */
+    .stat-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; background: var(--border); border-radius: var(--radius); overflow: hidden; }
+    .stat-cell {
+      background: var(--surface);
+      padding: 16px;
+      text-align: center;
+    }
+    .stat-value { font-size: 28px; font-weight: 800; line-height: 1; }
+    .stat-label { font-size: 10px; color: var(--text-3); text-transform: uppercase; letter-spacing: .05em; margin-top: 4px; font-weight: 500; }
+
+    /* ── QA Table ────────────────────────────────────────────── */
+    .qa-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .qa-table th { text-align: left; padding: 8px 12px; background: var(--bg); font-size: 10px; font-weight: 700; color: var(--text-3); text-transform: uppercase; letter-spacing: .05em; }
+    .qa-table td { padding: 9px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    .qa-table tbody tr:last-child td { border-bottom: none; }
+    .qa-table tbody tr:hover td { background: #f8fafc; }
+    .qa-table .diff-row td { background: var(--bg) !important; padding: 6px 12px 12px; }
+
+    /* ── Badge ───────────────────────────────────────────────── */
     .badge {
       display: inline-flex; align-items: center; gap: 3px;
       padding: 2px 8px; border-radius: 999px;
@@ -201,811 +399,941 @@
     .badge-lang    { background: #ede9fe;            color: #5b21b6;        }
     .badge-info    { background: #dbeafe;            color: #1d4ed8;        }
 
-    /* ── Summary stats ──────────────────────────────────────── */
-    .summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 14px; }
-    .stat {
-      background: var(--bg); border-radius: var(--radius-sm);
-      padding: 16px; text-align: center;
-    }
-    .stat-value { font-size: 30px; font-weight: 800; line-height: 1; }
-    .stat-label { font-size: 11px; color: var(--text-3); margin-top: 5px; font-weight: 500; text-transform: uppercase; letter-spacing: .04em; }
-
-    /* ── Result accordion ───────────────────────────────────── */
-    .result-list { display: flex; flex-direction: column; gap: 14px; }
-
-    .result-card {
-      border: 1px solid var(--border); border-radius: var(--radius);
-      overflow: hidden; background: var(--surface); box-shadow: var(--shadow);
-    }
-    .result-card.pass { border-left: 4px solid var(--success); }
-    .result-card.fail { border-left: 4px solid var(--danger);  }
-
-    .result-header {
-      padding: 14px 18px;
-      display: flex; align-items: center; justify-content: space-between; gap: 12px;
-      cursor: pointer; user-select: none;
-      transition: background .12s;
-    }
-    .result-header:hover { background: #fafafa; }
-    .result-header-left  { display: flex; align-items: center; gap: 12px; min-width: 0; }
-    .result-header-right { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
-    .result-icon { font-size: 18px; flex-shrink: 0; }
-    .result-name { font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 300px; }
-    .result-subj { font-size: 11px; color: var(--text-3); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 300px; }
-    .result-counts { font-size: 11px; color: var(--text-3); }
-    .chevron { font-size: 12px; color: var(--text-3); transition: transform .2s; }
-    .result-card.open .chevron { transform: rotate(180deg); }
-
-    .result-body { display: none; border-top: 1px solid var(--border); }
-    .result-card.open .result-body { display: block; }
-
-    /* ── Tabs ───────────────────────────────────────────────── */
-    .tab-bar {
-      display: flex; gap: 2px; border-bottom: 1px solid var(--border);
-      padding: 0 18px; background: #fafafa;
-    }
-    .tab {
-      padding: 10px 14px; font-size: 12px; font-weight: 600;
-      color: var(--text-3); cursor: pointer; border-bottom: 2px solid transparent;
-      margin-bottom: -1px; transition: color .12s, border-color .12s; white-space: nowrap;
-    }
-    .tab:hover { color: var(--text-2); }
-    .tab.active { color: var(--primary); border-bottom-color: var(--primary); }
-
-    .tab-panel { display: none; padding: 18px; }
-    .tab-panel.active { display: block; }
-
-    /* ── QA table ───────────────────────────────────────────── */
-    .qa-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    .qa-table th {
-      text-align: left; padding: 7px 12px;
-      background: var(--bg); font-size: 11px; font-weight: 700;
-      color: var(--text-3); text-transform: uppercase; letter-spacing: .05em;
-    }
-    .qa-table td { padding: 9px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
-    .qa-table tbody tr:last-child td { border-bottom: none; }
-    .qa-table tbody tr:hover td { background: #f8fafc; }
-    .qa-table .diff-row td { background: var(--bg) !important; padding: 8px 12px 12px; }
-
-    /* ── Similarity bar ─────────────────────────────────────── */
+    /* ── Similarity bar ──────────────────────────────────────── */
     .sim-wrap { display: flex; align-items: center; gap: 8px; }
-    .sim-track { flex: 1; height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; min-width: 60px; }
-    .sim-fill  { height: 100%; border-radius: 3px; transition: width .5s; }
+    .sim-track { flex: 1; height: 5px; background: var(--border); border-radius: 3px; min-width: 50px; }
+    .sim-fill { height: 100%; border-radius: 3px; }
     .sim-fill.high   { background: var(--success); }
     .sim-fill.medium { background: var(--warn); }
     .sim-fill.low    { background: var(--danger); }
-    .sim-label { font-size: 11px; font-weight: 600; width: 34px; text-align: right; flex-shrink: 0; }
+    .sim-pct { font-size: 11px; font-weight: 700; width: 32px; text-align: right; }
 
-    /* ── Diff boxes ─────────────────────────────────────────── */
-    .diff-group { display: flex; flex-direction: column; gap: 6px; }
-    .diff-block { border-radius: var(--radius-sm); padding: 8px 10px; font-size: 12px; line-height: 1.6; }
-    .diff-block .diff-kw { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; display: block; margin-bottom: 3px; }
+    /* ── Diff blocks ─────────────────────────────────────────── */
+    .diff-group { display: flex; flex-direction: column; gap: 5px; }
+    .diff-block { border-radius: var(--radius-sm); padding: 7px 10px; font-size: 12px; line-height: 1.55; }
+    .diff-kw { font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; display: block; margin-bottom: 3px; }
     .diff-expected { background: #f0fdf4; color: #166534; }
     .diff-expected .diff-kw { color: var(--success); }
     .diff-got { background: #fef2f2; color: #991b1b; }
     .diff-got .diff-kw { color: var(--danger); }
 
-    /* ── Extracted content table ────────────────────────────── */
-    .extract-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    .extract-table td { padding: 9px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
-    .extract-table tr:last-child td { border-bottom: none; }
-    .extract-table .field-key { width: 170px; font-size: 11px; font-weight: 700; color: var(--text-3); text-transform: uppercase; letter-spacing: .04em; white-space: nowrap; }
-    .extract-table .field-val { font-size: 13px; color: var(--text); word-break: break-word; }
+    /* ── Tab bar ─────────────────────────────────────────────── */
+    .tab-bar {
+      display: flex;
+      gap: 2px;
+      border-bottom: 1px solid var(--border);
+      padding: 0 16px;
+      background: #fafafa;
+    }
+    .tab {
+      padding: 9px 14px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-3);
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      margin-bottom: -1px;
+      transition: color .12s, border-color .12s;
+    }
+    .tab:hover { color: var(--text-2); }
+    .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
 
-    /* ── Links table ────────────────────────────────────────── */
-    .link-ok   { color: var(--success); font-weight: 700; }
-    .link-fail { color: var(--danger);  font-weight: 700; }
-    .link-url  { font-size: 12px; color: var(--primary); word-break: break-all; }
+    .tab-panel { display: none; padding: 16px; }
+    .tab-panel.active { display: block; }
+
+    /* ── Extracted fields table ──────────────────────────────── */
+    .fields-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .fields-table td { padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    .fields-table tr:last-child td { border-bottom: none; }
+    .fields-table .fkey { width: 150px; font-size: 10px; font-weight: 700; color: var(--text-3); text-transform: uppercase; letter-spacing: .04em; }
+
+    /* ── Links table ─────────────────────────────────────────── */
+    .link-url { font-size: 12px; color: var(--accent); word-break: break-all; }
     .link-url:hover { text-decoration: underline; }
 
-    /* ── Empty / Loading states ─────────────────────────────── */
-    .empty-state {
-      text-align: center; padding: 64px 20px; color: var(--text-3);
+    /* ── Buttons ─────────────────────────────────────────────── */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 8px 18px;
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+      font-weight: 600;
+      border: none;
+      transition: background .12s, transform .1s, box-shadow .12s;
+      white-space: nowrap;
     }
-    .empty-state-icon { font-size: 48px; margin-bottom: 14px; }
-    .empty-state h3 { font-size: 17px; font-weight: 700; color: var(--text-2); margin-bottom: 8px; }
-    .empty-state p  { font-size: 13px; max-width: 380px; margin: 0 auto; }
+    .btn:disabled { opacity: .5; cursor: not-allowed; transform: none !important; }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: var(--accent-hover); transform: translateY(-1px); box-shadow: var(--shadow-md); }
+    .btn-ghost { background: transparent; color: var(--text-2); border: 1px solid var(--border); }
+    .btn-ghost:hover:not(:disabled) { background: var(--muted-bg); }
+    .btn-success { background: var(--success); color: #fff; }
+    .btn-danger-ghost { background: transparent; color: var(--danger); border: 1px solid var(--danger-bg); }
+    .btn-danger-ghost:hover { background: var(--danger-bg); }
+    .btn-sm { padding: 5px 12px; font-size: 12px; }
 
-    .loading-state {
-      text-align: center; padding: 56px 20px;
-    }
-    .loading-spinner-lg {
-      width: 36px; height: 36px;
-      border: 3px solid var(--border); border-top-color: var(--primary);
-      border-radius: 50%; animation: spin .8s linear infinite;
-      margin: 0 auto 18px;
-    }
-    .loading-state p { font-size: 14px; color: var(--text-2); }
-    .loading-state small { font-size: 12px; color: var(--text-3); display: block; margin-top: 6px; }
+    /* ── Spinner ─────────────────────────────────────────────── */
+    .spinner { width: 15px; height: 15px; border: 2px solid rgba(255,255,255,.3); border-top-color: #fff; border-radius: 50%; animation: spin .7s linear infinite; }
+    .spinner-dark { border-color: rgba(0,0,0,.12); border-top-color: var(--accent); }
+    @keyframes spin { to { transform: rotate(360deg); } }
 
-    /* ── Toast ──────────────────────────────────────────────── */
+    /* ── Empty / loading states ──────────────────────────────── */
+    .empty {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 60px 20px;
+      color: var(--text-3);
+      text-align: center;
+      gap: 12px;
+    }
+    .empty-icon { font-size: 44px; }
+    .empty h3 { font-size: 16px; font-weight: 700; color: var(--text-2); }
+    .empty p { font-size: 13px; max-width: 340px; }
+
+    .loading-overlay {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 50px;
+      gap: 14px;
+      color: var(--text-2);
+    }
+    .spinner-lg { width: 32px; height: 32px; border: 3px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; }
+
+    /* ── Toast ───────────────────────────────────────────────── */
     .toast {
-      position: fixed; bottom: 22px; right: 22px;
-      padding: 11px 18px; border-radius: var(--radius-sm);
-      font-size: 13px; font-weight: 600; color: #fff;
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      padding: 10px 16px;
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+      font-weight: 600;
+      color: #fff;
       box-shadow: var(--shadow-md);
-      transform: translateY(80px); opacity: 0;
-      transition: transform .25s, opacity .25s;
-      z-index: 200; max-width: 340px;
+      transform: translateY(80px);
+      opacity: 0;
+      transition: transform .22s, opacity .22s;
+      z-index: 999;
+      max-width: 320px;
     }
     .toast.show { transform: translateY(0); opacity: 1; }
     .toast.success { background: var(--success); }
-    .toast.error   { background: var(--danger);  }
+    .toast.error   { background: var(--danger); }
+    .toast.info    { background: var(--accent); }
 
-    /* ── Util ───────────────────────────────────────────────── */
-    .hidden { display: none !important; }
-    .mt-4 { margin-top: 16px; }
-    .locale-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
-    .no-ref-notice {
-      background: var(--warn-bg); border: 1px solid #fde68a; border-radius: var(--radius-sm);
-      padding: 10px 14px; font-size: 12px; color: #92400e; margin-top: 6px;
+    /* ── Locale pills ────────────────────────────────────────── */
+    .pill-row { display: flex; flex-wrap: wrap; gap: 5px; }
+
+    /* ── Notice ──────────────────────────────────────────────── */
+    .notice {
+      padding: 10px 14px;
+      border-radius: var(--radius-sm);
+      font-size: 12px;
+      display: flex;
+      gap: 8px;
+      align-items: flex-start;
     }
+    .notice.warn { background: var(--warn-bg); color: #78350f; }
+    .notice.info { background: var(--accent-light); color: #312e81; }
+    .notice.success { background: var(--success-bg); color: #065f46; }
+
+    /* ── Util ────────────────────────────────────────────────── */
+    .hidden { display: none !important; }
+    .flex-gap { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .mt-2 { margin-top: 8px; }
+    .mt-3 { margin-top: 12px; }
+    .text-3 { color: var(--text-3); font-size: 12px; }
+
+    /* ── Scrollbar ───────────────────────────────────────────── */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--text-3); }
   </style>
 </head>
 <body>
 
-<!-- ═══════════════════════════════════════════════════════════ HEADER -->
-<header class="header">
-  <span class="header-logo">🔍</span>
-  <div>
-    <div class="header-title">Email QA Tool</div>
-    <div class="header-sub">Upload email templates + translations CSV to run automated QA checks</div>
+<!-- ═══════════════════════════════ TOPBAR -->
+<header class="topbar">
+  <a class="topbar-logo" href="#">
+    <div class="topbar-logo-mark">M</div>
+    <span class="topbar-name">MailProof</span>
+  </a>
+  <div class="topbar-divider"></div>
+  <span class="topbar-sub">Email QA Platform</span>
+  <div class="topbar-spacer"></div>
+  <div class="topbar-status" id="gmailStatus">
+    <div class="status-dot" id="statusDot"></div>
+    <span id="statusLabel">Checking Gmail…</span>
   </div>
 </header>
 
-<!-- ═══════════════════════════════════════════════════════════ MAIN -->
-<main class="main">
+<!-- ═══════════════════════════════ SHELL -->
+<div class="shell">
 
-  <!-- ── Upload ── -->
-  <div class="card">
-    <div class="card-title">📁 Upload Files</div>
-    <div class="upload-row">
-
-      <!-- HTML upload -->
-      <div>
-        <div class="dz-label">Email HTML Template(s)</div>
-        <div class="drop-zone" id="dzHtml">
-          <input type="file" id="inputHtml" accept=".html,.htm" multiple />
-          <div class="dz-icon">📧</div>
-          <div class="dz-main">Drop HTML file(s) here</div>
-          <div class="dz-sub">or click to browse · .html .htm · supports multiple files</div>
-          <div class="dz-filename" id="htmlLabel"></div>
-        </div>
-        <div class="dz-hint">Upload one file per locale, or a single template to auto-detect.</div>
-      </div>
-
-      <!-- CSV upload -->
-      <div>
-        <div class="dz-label">Reference Translations CSV</div>
-        <div class="drop-zone" id="dzCsv">
-          <input type="file" id="inputCsv" accept=".csv" />
-          <div class="dz-icon">📋</div>
-          <div class="dz-main">Drop CSV file here</div>
-          <div class="dz-sub" id="csvSub">or click to browse · content_key, lang, expected_text</div>
-          <div class="dz-filename" id="csvLabel"></div>
-        </div>
-        <div class="dz-hint" id="csvHint">
-          Columns required: <code>content_key</code>, <code>lang</code>, <code>expected_text</code>
-        </div>
-      </div>
-
+  <!-- ────────── SIDEBAR ────────── -->
+  <nav class="sidebar">
+    <div class="sidebar-section">
+      <div class="sidebar-label">Navigation</div>
+      <button class="nav-item active" data-view="inbox" onclick="switchView('inbox', this)">
+        <span class="nav-icon">📥</span>
+        <span>Inbox</span>
+        <span class="nav-badge" id="inboxBadge" style="display:none">0</span>
+      </button>
+      <button class="nav-item" data-view="scan" onclick="switchView('scan', this)">
+        <span class="nav-icon">🔍</span>
+        <span>Run QA Scan</span>
+      </button>
     </div>
-  </div>
 
-  <!-- ── Options ── -->
-  <div class="card">
-    <div class="card-title">⚙️ Options</div>
-    <div class="opts-grid">
-      <div>
-        <label class="field-label" for="subjectLine">Subject Line <span style="font-weight:400;color:var(--text-3)">(optional)</span></label>
-        <input type="text" id="subjectLine" placeholder="e.g. One ride, all the matches ⚽" />
-        <div class="field-hint">Helps pick the right locale when multiple locales share the same language.</div>
-      </div>
-      <div>
-        <label class="field-label" for="threshold">Similarity Threshold</label>
-        <input type="number" id="threshold" value="0.85" min="0" max="1" step="0.05" />
-        <div class="field-hint">Content passes if similarity ≥ this value. Default 0.85 (85%).</div>
-      </div>
-      <div>
-        <label class="field-label" for="localeOverride">Force Locale <span style="font-weight:400;color:var(--text-3)">(optional)</span></label>
-        <input type="text" id="localeOverride" placeholder="e.g. fr_CA, es_US, en_US" />
-        <div class="field-hint">Override auto-detected locale. Useful when detection is uncertain.</div>
+    <div class="sidebar-section" style="padding-top:8px;">
+      <div class="sidebar-label">Recent Emails</div>
+      <div class="sidebar-inbox-preview" id="sidebarInbox">
+        <div style="padding:10px 12px; font-size:12px; color:rgba(255,255,255,.3);">No emails loaded</div>
       </div>
     </div>
-    <label class="check-row" for="skipLinks">
-      <input type="checkbox" id="skipLinks" />
-      <span>Skip link checking (skips HTTP requests — faster run, no link validation)</span>
-    </label>
-  </div>
+  </nav>
 
-  <!-- ── Actions ── -->
-  <div class="actions">
-    <button class="btn-primary" id="runBtn" onclick="runQA()">
-      <span id="runIcon">▶</span>
-      <span id="runText">Run QA on Uploaded</span>
-    </button>
-    
-    <button class="btn-outline" id="scanBtn" onclick="scanInbox()">
-      <span>📥</span>
-      <span id="scanText">Fetch & Scan Gmail</span>
-    </button>
+  <!-- ────────── CONTENT ────────── -->
+  <div class="content">
 
-    <button class="btn-outline hidden" id="downloadBtn" onclick="downloadReport()">
-      ⬇ Download JSON Report
-    </button>
-    <span id="statusText" style="font-size:12px; color:var(--text-3);"></span>
-  </div>
-
-  <!-- ── Results ── -->
-  <div id="resultsSection">
-    <div class="card empty-state" id="emptyState">
-      <div class="empty-state-icon">📊</div>
-      <h3>No results yet</h3>
-      <p>Upload an email HTML template and (optionally) a reference translations CSV.</p>
-      <p style="margin-top:10px; font-size:12px;">Don't have a file? Click <strong>Fetch & Scan Gmail</strong> to pull latest tests from your inbox.</p>
+    <!-- ══════ INBOX VIEW ══════ -->
+    <div class="view active" id="view-inbox">
+      <div class="inbox-toolbar">
+        <span class="inbox-title">📥 Inbox</span>
+        <button class="btn btn-primary btn-sm" onclick="fetchInbox()" id="fetchBtn">
+          <span id="fetchIcon">↻</span>
+          <span id="fetchText">Fetch from Gmail</span>
+        </button>
+        <button class="btn btn-ghost btn-sm hidden" id="dlBtn" onclick="downloadReport()">⬇ Export JSON</button>
+      </div>
+      <div class="inbox-main">
+        <div id="inboxContent">
+          <div class="empty">
+            <div class="empty-icon">📬</div>
+            <h3>Inbox is empty</h3>
+            <p>Click <strong>Fetch from Gmail</strong> to scan your inbox for Braze test emails and run QA checks.</p>
+          </div>
+        </div>
+      </div>
     </div>
-  </div>
 
-</main>
+    <!-- ══════ SCAN VIEW ══════ -->
+    <div class="view" id="view-scan">
+      <div class="scan-toolbar">
+        <span class="scan-title">🔍 Run QA Scan</span>
+      </div>
+      <div class="scan-main">
 
-<!-- ═══════════════════════════════════════════════════════════ TOAST -->
+        <!-- Upload row -->
+        <div class="card">
+          <div class="card-header">📁 Upload Files</div>
+          <div class="card-body">
+            <div class="upload-grid">
+              <div>
+                <div class="field-label" style="margin-bottom:8px;">Email HTML Templates</div>
+                <div class="upload-zone" id="dzHtml">
+                  <input type="file" id="inputHtml" accept=".html,.htm" multiple />
+                  <div class="upload-icon">📧</div>
+                  <div class="upload-main">Drop HTML files here</div>
+                  <div class="upload-sub">or click to browse · supports multiple</div>
+                  <div class="upload-file-name" id="htmlLabel"></div>
+                </div>
+              </div>
+              <div>
+                <div class="field-label" style="margin-bottom:8px;">Reference Translations CSV <span style="font-weight:400;color:var(--text-3)">(optional)</span></div>
+                <div class="upload-zone" id="dzCsv">
+                  <input type="file" id="inputCsv" accept=".csv" />
+                  <div class="upload-icon">📋</div>
+                  <div class="upload-main">Drop CSV here</div>
+                  <div class="upload-sub" id="csvSubText">content_key · lang · expected_text</div>
+                  <div class="upload-file-name" id="csvLabel"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Options -->
+        <div class="card">
+          <div class="card-header">⚙️ Options</div>
+          <div class="card-body" style="display:flex;flex-direction:column;gap:14px;">
+            <div class="options-grid">
+              <div class="field-group">
+                <label class="field-label" for="subjectLine">Subject Line <span style="font-weight:400;color:var(--text-3)">(optional)</span></label>
+                <input type="text" id="subjectLine" placeholder="e.g. One ride, all the matches ⚽" />
+                <span class="field-hint">Helps select the right locale from the CSV.</span>
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="threshold">Similarity Threshold</label>
+                <input type="number" id="threshold" value="0.85" min="0" max="1" step="0.05" />
+                <span class="field-hint">Min score to pass. Default: 0.85 (85%)</span>
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="localeOverride">Force Locale <span style="font-weight:400;color:var(--text-3)">(optional)</span></label>
+                <input type="text" id="localeOverride" placeholder="e.g. fr_CA, en_US" />
+                <span class="field-hint">Override auto-detection.</span>
+              </div>
+            </div>
+            <label class="toggle-row">
+              <input type="checkbox" id="skipLinks" />
+              <span>Skip link checking (faster, no HTTP requests)</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Run button -->
+        <div class="flex-gap">
+          <button class="btn btn-primary" id="runBtn" onclick="runQA()">
+            <span id="runIcon">▶</span>
+            <span id="runText">Run QA</span>
+          </button>
+          <span class="text-3" id="scanStatus"></span>
+        </div>
+
+        <!-- Scan results -->
+        <div id="scanResults"></div>
+
+      </div>
+    </div>
+
+    <!-- ══════ DETAIL VIEW ══════ -->
+    <div class="view" id="view-detail">
+      <div class="detail-toolbar">
+        <button class="back-btn" onclick="goBack()">← Back</button>
+        <span class="detail-subject" id="detailSubject"></span>
+        <div class="flex-gap">
+          <span id="detailBadge"></span>
+          <span id="detailLangBadge"></span>
+        </div>
+      </div>
+      <div class="detail-body">
+        <div class="detail-main" id="detailMain"></div>
+        <div class="detail-sidebar" id="detailSidebar"></div>
+      </div>
+    </div>
+
+  </div><!-- /content -->
+</div><!-- /shell -->
+
+<!-- ═══════════════════════════════ TOAST -->
 <div class="toast" id="toast"></div>
 
-
-<!-- ═══════════════════════════════════════════════════════════ SCRIPT -->
+<!-- ═══════════════════════════════ SCRIPT -->
 <script>
-  'use strict';
+'use strict';
 
-  // ── State ───────────────────────────────────────────────────────────────────
-  let htmlFiles = [];
-  let csvFile   = null;
-  let lastReport = null;
+// ── State ─────────────────────────────────────────────────────────────────────
+let lastReport  = null;
+let prevView    = 'inbox';
+let htmlFiles   = [];
+let csvFile     = null;
 
-  // ── Drop-zone setup ─────────────────────────────────────────────────────────
-  function setupDropZone(dzId, inputId, labelId, type) {
-    const dz    = document.getElementById(dzId);
-    const input = document.getElementById(inputId);
-    const label = document.getElementById(labelId);
+// ── Navigation ────────────────────────────────────────────────────────────────
+function switchView(name, el) {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById(`view-${name}`).classList.add('active');
+  if (el) el.classList.add('active');
+  prevView = name;
+}
 
-    // Drag events
-    dz.addEventListener('dragover',  e => { e.preventDefault(); dz.classList.add('drag-over'); });
-    dz.addEventListener('dragleave', ()  => dz.classList.remove('drag-over'));
-    dz.addEventListener('drop', e => {
-      e.preventDefault();
-      dz.classList.remove('drag-over');
-      const dropped = Array.from(e.dataTransfer.files).filter(
-        f => type === 'html' ? /\.html?$/i.test(f.name) : /\.csv$/i.test(f.name)
-      );
-      if (dropped.length) applyFiles(dropped, type, dz, label);
-    });
+function showDetail(emailData) {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.getElementById('view-detail').classList.add('active');
+  renderDetail(emailData);
+}
 
-    input.addEventListener('change', e => {
-      const files = Array.from(e.target.files);
-      if (files.length) applyFiles(files, type, dz, label);
-    });
-  }
+function goBack() {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.getElementById(`view-${prevView}`).classList.add('active');
+}
 
-  function applyFiles(files, type, dz, label) {
-    if (type === 'html') {
-      htmlFiles = files;
-      const names = files.length === 1 ? files[0].name : `${files.length} files`;
-      label.innerHTML = `✓ ${escHtml(names)} <button class="dz-clear" onclick="clearFiles('html')" title="Remove">✕</button>`;
+// ── Gmail status ──────────────────────────────────────────────────────────────
+async function checkGmailStatus() {
+  try {
+    const r = await fetch('/api/reference-locales');
+    const d = await r.json();
+    const dot   = document.getElementById('statusDot');
+    const label = document.getElementById('statusLabel');
+    if (d.hasDefault) {
+      dot.classList.add('connected');
+      label.textContent = `Ready · ${d.locales.join(', ')}`;
+      // Update CSV hint
+      const sub = document.getElementById('csvSubText');
+      if (sub) sub.textContent = `Default active: ${d.locales.join(', ')} — drop to override`;
     } else {
-      csvFile = files[0];
-      label.innerHTML = `✓ ${escHtml(files[0].name)} <button class="dz-clear" onclick="clearFiles('csv')" title="Remove">✕</button>`;
+      label.textContent = 'No default CSV';
     }
-    dz.classList.add('has-file');
-    label.classList.add('show');
+  } catch {
+    document.getElementById('statusLabel').textContent = 'Offline';
   }
+}
 
-  function clearFiles(type) {
-    if (type === 'html') {
-      htmlFiles = [];
-      resetDz('dzHtml', 'htmlLabel', 'inputHtml');
-    } else {
-      csvFile = null;
-      resetDz('dzCsv', 'csvLabel', 'inputCsv');
-    }
-  }
-  function resetDz(dzId, labelId, inputId) {
-    document.getElementById(dzId).classList.remove('has-file');
-    const l = document.getElementById(labelId);
-    l.innerHTML = '';
-    l.classList.remove('show');
-    document.getElementById(inputId).value = '';
-  }
+// ── Fetch inbox ───────────────────────────────────────────────────────────────
+async function fetchInbox() {
+  const btn  = document.getElementById('fetchBtn');
+  const icon = document.getElementById('fetchIcon');
+  const text = document.getElementById('fetchText');
+  btn.disabled = true;
+  icon.innerHTML = '<div class="spinner"></div>';
+  text.textContent = 'Scanning Gmail…';
+  setInboxContent(`
+    <div class="loading-overlay">
+      <div class="spinner-lg"></div>
+      <div style="font-size:14px;font-weight:600;">Connecting to Gmail…</div>
+      <div style="font-size:12px;color:var(--text-3);">Scanning the last 48 hours for test emails</div>
+    </div>
+  `);
 
-  setupDropZone('dzHtml', 'inputHtml', 'htmlLabel', 'html');
-  setupDropZone('dzCsv',  'inputCsv',  'csvLabel',  'csv');
+  try {
+    const resp = await fetch('/api/scan-inbox', { method: 'POST' });
+    const data = await resp.json();
+    if (!resp.ok) throw new Error(data.error || 'Scan failed');
 
-  // Check for default CSV on load
-  fetch('/api/reference-locales')
-    .then(r => r.json())
-    .then(d => {
-      if (d.hasDefault) {
-        document.getElementById('csvSub').textContent =
-          `Default CSV active: ${d.locales.join(', ')} · drop file to override`;
-        document.getElementById('csvHint').innerHTML =
-          `<span style="color:var(--success)">✓ Using default <code>expected-translations.csv</code></span> &mdash; drop a new CSV to override.`;
-      }
-    })
-    .catch(() => {});
-
-  // ── Run QA ──────────────────────────────────────────────────────────────────
-  async function runQA() {
-    // UI: loading state
-    const btn  = document.getElementById('runBtn');
-    btn.disabled = true;
-    document.getElementById('runIcon').innerHTML = '<div class="spinner"></div>';
-    document.getElementById('runText').textContent = 'Running…';
-    document.getElementById('downloadBtn').classList.add('hidden');
-    document.getElementById('statusText').textContent = '';
-
-    const skipLinks = document.getElementById('skipLinks').checked;
-    setResults(`
-      <div class="card loading-state">
-        <div class="loading-spinner-lg"></div>
-        <p>Running QA checks…</p>
+    lastReport = data;
+    document.getElementById('dlBtn').classList.remove('hidden');
+    renderInbox(data);
+    updateSidebar(data);
+    showToast(`Found ${data.emails?.length || data.results?.length || 0} emails`, 'success');
+  } catch (err) {
+    setInboxContent(`
+      <div class="empty">
+        <div class="empty-icon">⚠️</div>
+        <h3>Gmail scan failed</h3>
+        <p>${escHtml(err.message)}</p>
+        <p class="mt-2" style="font-size:12px;color:var(--text-3);">Make sure your <code>.env</code> in the scanner folder has valid Gmail credentials.</p>
       </div>
     `);
-
-    try {
-      const fd = new FormData();
-      htmlFiles.forEach(f => fd.append('emailHtml', f));
-      if (csvFile)  fd.append('referenceCsv', csvFile);
-      fd.append('subjectLine',   document.getElementById('subjectLine').value.trim());
-      fd.append('threshold',     document.getElementById('threshold').value);
-      fd.append('skipLinkCheck', skipLinks);
-      fd.append('locale',        document.getElementById('localeOverride').value.trim());
-
-      const resp = await fetch('/api/run-qa', { method: 'POST', body: fd });
-      const data = await resp.json();
-      if (!resp.ok) throw new Error(data.error || 'QA check failed');
-
-      lastReport = data;
-      if (data.csvOnly) {
-        renderCsvSummary(data);
-      } else {
-        renderResults(data);
-      }
-      document.getElementById('downloadBtn').classList.remove('hidden');
-
-      const { summary: s } = data;
-      showToast('Analysis complete', 'success');
-      document.getElementById('statusText').textContent =
-        `Last run: ${new Date().toLocaleTimeString()}`;
-
-    } catch (err) {
-      setResults(`
-        <div class="card" style="border-color:#fca5a5;">
-          <p style="color:var(--danger);font-weight:700;">❌ Error: ${escHtml(err.message)}</p>
-        </div>
-      `);
-      showToast(err.message, 'error');
-    } finally {
-      btn.disabled = false;
-      document.getElementById('runIcon').textContent = '▶';
-      document.getElementById('runText').textContent = 'Run QA on Uploaded';
-    }
+    showToast(err.message, 'error');
+  } finally {
+    btn.disabled = false;
+    icon.textContent = '↻';
+    text.textContent = 'Fetch from Gmail';
   }
+}
 
-  async function scanInbox() {
-    const btn = document.getElementById('scanBtn');
-    const text = document.getElementById('scanText');
-    const oldHtml = btn.innerHTML;
-    
-    btn.disabled = true;
-    text.textContent = 'Scanning Gmail…';
-    setResults(`
-      <div class="card loading-state">
-        <div class="loading-spinner-lg"></div>
-        <p>Connecting to Gmail and scanning recent test emails...</p>
-        <small>This may take 10-20 seconds depending on your connection.</small>
+function setInboxContent(html) {
+  document.getElementById('inboxContent').innerHTML = html;
+}
+
+function renderInbox(data) {
+  const emails = data.emails || data.results || [];
+  if (!emails.length) {
+    setInboxContent(`
+      <div class="empty">
+        <div class="empty-icon">📭</div>
+        <h3>No test emails found</h3>
+        <p>No Braze test emails found in the last 48 hours. Check your sender filter or send a test.</p>
       </div>
     `);
-
-    try {
-      const resp = await fetch('/api/scan-inbox', { method: 'POST' });
-      const data = await resp.json();
-      if (!resp.ok) throw new Error(data.error || 'Gmail scan failed');
-
-      lastReport = data;
-      renderResults(data);
-      document.getElementById('downloadBtn').classList.remove('hidden');
-      showToast(`Scan complete — found ${data.results.length} emails`, 'success');
-    } catch (err) {
-      setResults(`
-        <div class="card" style="border-color:#fca5a5;">
-          <p style="color:var(--danger);font-weight:700;">❌ Gmail Scan Error: ${escHtml(err.message)}</p>
-          <p style="margin-top:10px; font-size:12px;">Make sure your <code>.env</code> file in the scanner folder has valid Gmail credentials.</p>
-        </div>
-      `);
-      showToast(err.message, 'error');
-    } finally {
-      btn.disabled = false;
-      text.textContent = 'Fetch & Scan Gmail';
-    }
+    return;
   }
 
-  function renderCsvSummary(data) {
-    const s = data.summary;
-    setResults(`
-      <div class="card">
-        <div class="card-title">📋 Reference CSV Analysis</div>
-        <div class="summary-grid">
-          <div class="stat">
-            <div class="stat-value">${s.locales.length}</div>
-            <div class="stat-label">Locales</div>
-          </div>
-          <div class="stat">
-            <div class="stat-value">${s.keysFound.length}</div>
-            <div class="stat-label">Keys</div>
-          </div>
+  const passing = emails.filter(e => {
+    const s = e.summary || {};
+    return s.overall === 'pass' || (e.contentEval && e.contentEval.every(c => c.status === 'pass' || c.status === 'skip'));
+  }).length;
+
+  const statHtml = `
+    <div class="stat-row" style="margin-bottom:16px;">
+      <div class="stat-cell">
+        <div class="stat-value" style="color:${passing === emails.length ? 'var(--success)' : 'var(--danger)'}">${passing === emails.length ? '✓' : '✗'}</div>
+        <div class="stat-label">Overall</div>
+      </div>
+      <div class="stat-cell">
+        <div class="stat-value">${emails.length}</div>
+        <div class="stat-label">Emails</div>
+      </div>
+      <div class="stat-cell">
+        <div class="stat-value" style="color:var(--success)">${passing}</div>
+        <div class="stat-label">Passing</div>
+      </div>
+      <div class="stat-cell">
+        <div class="stat-value" style="color:${emails.length - passing > 0 ? 'var(--danger)' : 'var(--success)'}">${emails.length - passing}</div>
+        <div class="stat-label">Attention</div>
+      </div>
+    </div>
+  `;
+
+  const listHtml = emails.map((email, i) => {
+    const isPass  = isEmailPassing(email);
+    const lang    = (email.language?.detected || email.language?.baseLang || '?').toUpperCase();
+    const subject = email.subject || email.filename || 'Untitled';
+    const from    = email.from || email.filename || '';
+    const date    = email.date ? new Date(email.date).toLocaleDateString('en-GB', { day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit' }) : '';
+    const contentPass = (email.contentEval || []).filter(c => c.status === 'pass').length;
+    const contentTotal = (email.contentEval || []).filter(c => c.status !== 'skip').length;
+    const linkPass  = (email.linkResults || []).filter(l => l.ok).length;
+    const linkTotal = (email.linkResults || []).length;
+
+    return `
+      <div class="email-card" onclick="showDetail(emailData[${i}])">
+        <div class="email-status-col">
+          <div class="status-pill ${isPass ? 'pass' : 'fail'}">${isPass ? '✓ Pass' : '✗ Fail'}</div>
         </div>
-        <div class="mt-4">
-          <div class="field-label">Locales Found:</div>
-          <div class="locale-pills">
-            ${s.locales.map(l => `<span class="badge badge-lang">${escHtml(l)}</span>`).join('')}
-          </div>
+        <div class="email-info">
+          <div class="email-subject">${escHtml(subject)}</div>
+          <div class="email-from">${escHtml(from)}</div>
         </div>
-        <div class="mt-4">
-          <div class="field-label">Content Keys Found:</div>
-          <div class="locale-pills">
-            ${s.keysFound.map(k => `<span class="badge badge-skip">${escHtml(k)}</span>`).join('')}
+        <div class="email-meta-col">
+          <div class="email-date">${escHtml(date)}</div>
+          <div class="email-scores">
+            <span class="badge badge-lang">${escHtml(lang)}</span>
+            ${contentTotal ? `<span class="score-chip ${contentPass === contentTotal ? 'ok' : 'bad'}">Content ${contentPass}/${contentTotal}</span>` : ''}
+            ${linkTotal ? `<span class="score-chip ${linkPass === linkTotal ? 'ok' : 'bad'}">Links ${linkPass}/${linkTotal}</span>` : ''}
           </div>
-        </div>
-        <div class="no-ref-notice mt-4" style="background:var(--primary-light); border-color:var(--primary); color:var(--primary)">
-          💡 CSV looks valid! Upload an email HTML template to compare against these translations.
         </div>
       </div>
-    `);
-  }
-
-  function setResults(html) {
-    document.getElementById('resultsSection').innerHTML = html;
-  }
-
-  // ── Render results ───────────────────────────────────────────────────────────
-  function renderResults(data) {
-    const { summary: s, results } = data;
-    const allPass = s.passing === s.totalFiles;
-
-    // Summary card
-    let html = `
-      <div class="card">
-        <div class="card-title">📊 Summary</div>
-        <div class="summary-grid">
-          <div class="stat">
-            <div class="stat-value" style="color:${allPass ? 'var(--success)' : 'var(--danger)'}">
-              ${allPass ? '✓' : '✗'}
-            </div>
-            <div class="stat-label">Overall</div>
-          </div>
-          <div class="stat">
-            <div class="stat-value">${s.totalFiles}</div>
-            <div class="stat-label">Files</div>
-          </div>
-          <div class="stat">
-            <div class="stat-value" style="color:var(--success)">${s.passing}</div>
-            <div class="stat-label">Passing</div>
-          </div>
-          <div class="stat">
-            <div class="stat-value" style="color:${s.totalFiles - s.passing > 0 ? 'var(--danger)' : 'var(--success)'}">
-              ${s.totalFiles - s.passing}
-            </div>
-            <div class="stat-label">Attention</div>
-          </div>
-        </div>
-        ${s.locales?.length ? `
-          <div class="locale-pills">
-            ${s.locales.map(l => `<span class="badge badge-lang">🌐 ${escHtml(l.toUpperCase())}</span>`).join('')}
-            ${!s.referenceLoaded ? '<span class="badge badge-missing">⚠ No reference CSV</span>' : ''}
-            ${s.referenceLoaded ? `<span class="badge badge-info">Threshold: ${Math.round(s.threshold * 100)}%</span>` : ''}
-          </div>
-        ` : ''}
-        ${!s.referenceLoaded ? `
-          <div class="no-ref-notice mt-4">
-            ⚠ No reference CSV loaded — content accuracy checks were skipped.
-            Upload a CSV to compare extracted content against expected translations.
-          </div>
-        ` : ''}
-      </div>
-      <div class="result-list">
     `;
+  }).join('');
 
-    results.forEach((r, i) => { html += buildResultCard(r, i); });
-    html += '</div>';
+  setInboxContent(statHtml + `<div class="email-list">${listHtml}</div>`);
 
-    setResults(html);
+  // Expose email data for click handlers
+  window.emailData = emails;
 
-    // Wire up accordion toggles
-    document.querySelectorAll('.result-header').forEach(h => {
-      h.addEventListener('click', () => {
-        h.closest('.result-card').classList.toggle('open');
-      });
+  // Update sidebar badge
+  const badge = document.getElementById('inboxBadge');
+  const failing = emails.length - passing;
+  if (failing > 0) {
+    badge.textContent = failing;
+    badge.className = 'nav-badge danger';
+    badge.style.display = '';
+  } else {
+    badge.textContent = emails.length;
+    badge.className = 'nav-badge';
+    badge.style.display = emails.length > 0 ? '' : 'none';
+  }
+}
+
+function isEmailPassing(email) {
+  const s = email.summary;
+  if (s) return s.overall === 'pass';
+  const evals = email.contentEval || [];
+  const links = email.linkResults || [];
+  const contentOk = evals.every(e => e.status === 'pass' || e.status === 'skip');
+  const linksOk   = links.every(l => l.ok);
+  return contentOk && linksOk;
+}
+
+function updateSidebar(data) {
+  const emails = data.emails || data.results || [];
+  const container = document.getElementById('sidebarInbox');
+  if (!emails.length) {
+    container.innerHTML = `<div style="padding:10px 12px; font-size:12px; color:rgba(255,255,255,.3);">No emails found</div>`;
+    return;
+  }
+  container.innerHTML = emails.slice(0, 8).map((email, i) => {
+    const isPass  = isEmailPassing(email);
+    const subject = email.subject || email.filename || 'Untitled';
+    const date    = email.date ? new Date(email.date).toLocaleDateString('en-GB', { day:'2-digit', month:'short' }) : '';
+    return `
+      <div class="inbox-item ${isPass ? '' : 'unread'}" onclick="showDetail(emailData[${i}])">
+        <div class="inbox-item-row">
+          ${!isPass ? '<div class="inbox-dot"></div>' : '<div style="width:12px"></div>'}
+          <div style="min-width:0">
+            <div class="inbox-subject">${escHtml(subject)}</div>
+            <div class="inbox-meta">
+              <span class="inbox-from">${isPass ? '✓ Pass' : '✗ Fail'}</span>
+              <span class="inbox-date">${escHtml(date)}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+// ── Detail view ───────────────────────────────────────────────────────────────
+function renderDetail(email) {
+  const isPass  = isEmailPassing(email);
+  const lang    = email.language?.detected || email.language?.baseLang || '?';
+  const conf    = Math.round((email.language?.confidence || 0) * 100);
+  const subject = email.subject || email.filename || 'Untitled';
+
+  document.getElementById('detailSubject').textContent = subject;
+  document.getElementById('detailBadge').innerHTML = `<span class="badge ${isPass ? 'badge-pass' : 'badge-fail'}">${isPass ? '✓ PASS' : '✗ FAIL'}</span>`;
+  document.getElementById('detailLangBadge').innerHTML = `<span class="badge badge-lang">🌐 ${escHtml(lang.toUpperCase())} <span style="font-weight:400;opacity:.75">${conf}%</span></span>`;
+
+  // Main: tabs
+  const hasContent = (email.contentEval || []).length > 0;
+  const hasLinks   = (email.linkResults  || []).length > 0;
+  const ec = email.extractedContent || {};
+
+  const contentTab  = buildContentPanel(email);
+  const linksTab    = hasLinks ? buildLinksPanel(email) : null;
+  const extractTab  = buildExtractedPanel(email);
+
+  document.getElementById('detailMain').innerHTML = `
+    <div class="card">
+      <div class="tab-bar">
+        <div class="tab active" data-panel="dp-content">📝 Content Checks</div>
+        ${hasLinks ? `<div class="tab" data-panel="dp-links">🔗 Links (${email.linkResults.length})</div>` : ''}
+        <div class="tab" data-panel="dp-extracted">🔬 Extracted Fields</div>
+      </div>
+      <div id="dp-content" class="tab-panel active">${contentTab}</div>
+      ${hasLinks ? `<div id="dp-links" class="tab-panel">${linksTab}</div>` : ''}
+      <div id="dp-extracted" class="tab-panel">${extractTab}</div>
+    </div>
+  `;
+
+  // Wire tabs
+  document.querySelectorAll('#view-detail .tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+      document.querySelectorAll('#view-detail .tab').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('#view-detail .tab-panel').forEach(p => p.classList.remove('active'));
+      tab.classList.add('active');
+      document.getElementById(tab.dataset.panel).classList.add('active');
     });
+  });
 
-    // Wire up tab clicks
-    document.querySelectorAll('.tab').forEach(tab => {
-      tab.addEventListener('click', () => switchTab(tab));
-    });
+  // Sidebar: meta
+  const from = email.from || email.filename || '—';
+  const date = email.date ? new Date(email.date).toLocaleString('en-GB', { dateStyle:'medium', timeStyle:'short' }) : '—';
+  const cPass   = (email.contentEval || []).filter(c => c.status === 'pass').length;
+  const cTotal  = (email.contentEval || []).filter(c => c.status !== 'skip').length;
+  const lPass   = (email.linkResults || []).filter(l => l.ok).length;
+  const lTotal  = (email.linkResults || []).length;
 
-    // Auto-open cards that have failures
-    document.querySelectorAll('.result-card.fail').forEach(c => c.classList.add('open'));
-    // Also open first card if only one
-    if (results.length === 1) {
-      document.querySelector('.result-card')?.classList.add('open');
-    }
-  }
+  document.getElementById('detailSidebar').innerHTML = `
+    <div class="card">
+      <div class="card-header">📋 Email Details</div>
+      <div class="card-body" style="font-size:13px; display:flex; flex-direction:column; gap:10px;">
+        <div>
+          <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--text-3);margin-bottom:3px;">From</div>
+          <div style="color:var(--text);word-break:break-all;">${escHtml(from)}</div>
+        </div>
+        <div>
+          <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--text-3);margin-bottom:3px;">Received</div>
+          <div>${escHtml(date)}</div>
+        </div>
+        <div>
+          <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--text-3);margin-bottom:3px;">Locale</div>
+          <span class="badge badge-lang">🌐 ${escHtml(lang.toUpperCase())} ${conf}% confidence</span>
+        </div>
+        ${cTotal ? `
+        <div>
+          <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--text-3);margin-bottom:5px;">Content Score</div>
+          <div class="sim-wrap">
+            <div class="sim-track"><div class="sim-fill ${cPass===cTotal?'high':'low'}" style="width:${Math.round(cPass/cTotal*100)}%"></div></div>
+            <span class="sim-pct" style="color:${cPass===cTotal?'var(--success)':'var(--danger)'}">${cPass}/${cTotal}</span>
+          </div>
+        </div>` : ''}
+        ${lTotal ? `
+        <div>
+          <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--text-3);margin-bottom:5px;">Link Score</div>
+          <div class="sim-wrap">
+            <div class="sim-track"><div class="sim-fill ${lPass===lTotal?'high':'low'}" style="width:${Math.round(lPass/lTotal*100)}%"></div></div>
+            <span class="sim-pct" style="color:${lPass===lTotal?'var(--success)':'var(--danger)'}">${lPass}/${lTotal}</span>
+          </div>
+        </div>` : ''}
+      </div>
+    </div>
 
-  function buildResultCard(r, i) {
-    const { summary: s } = r;
-    const isPass  = s.overall === 'pass';
-    const locale  = r.language.detected?.toUpperCase() || '?';
-    const conf    = Math.round((r.language.confidence || 0) * 100);
-    const icon    = isPass ? '✅' : '❌';
-
-    const hasCsv  = r.contentEval.length > 0;
-    const hasLinks = r.linkResults.length > 0;
-
-    // Tab panels
-    const contentPanel  = buildContentPanel(r, i);
-    const extractedPanel = buildExtractedPanel(r, i);
-    const linksPanel    = hasLinks ? buildLinksPanel(r, i) : null;
-
-    return `
-      <div class="result-card ${isPass ? 'pass' : 'fail'}" id="card-${i}">
-
-        <div class="result-header">
-          <div class="result-header-left">
-            <span class="result-icon">${icon}</span>
-            <div style="min-width:0">
-              <div class="result-name" title="${escHtml(r.filename)}">${escHtml(r.filename)}</div>
-              ${r.subject ? `<div class="result-subj" title="${escHtml(r.subject)}">📧 ${escHtml(r.subject)}</div>` : ''}
+    ${(email.language?.scores) ? `
+    <div class="card">
+      <div class="card-header">🌐 Language Detection</div>
+      <div class="card-body" style="font-size:13px;display:flex;flex-direction:column;gap:8px;">
+        ${Object.entries(email.language.scores).sort((a,b) => b[1]-a[1]).map(([l, s]) => {
+          const pct = Math.round(s * 100);
+          return `<div>
+            <div style="display:flex;justify-content:space-between;margin-bottom:3px;">
+              <span style="font-weight:600;text-transform:uppercase;font-size:11px;">${escHtml(l)}</span>
+              <span style="font-size:11px;color:var(--text-3)">${pct}%</span>
             </div>
-          </div>
-          <div class="result-header-right">
-            <span class="badge badge-lang">🌐 ${escHtml(locale)} <span style="font-weight:400;opacity:.75">${conf}%</span></span>
-            <span class="badge ${isPass ? 'badge-pass' : 'badge-fail'}">${isPass ? '✓ PASS' : '✗ FAIL'}</span>
-            ${hasCsv ? `<span class="result-counts">Content ${s.contentPass}/${s.contentTotal}</span>` : ''}
-            ${hasLinks ? `<span class="result-counts">Links ${s.linkPass}/${s.linkTotal}</span>` : ''}
-            <span class="chevron">▼</span>
-          </div>
-        </div>
-
-        <div class="result-body">
-          <div class="tab-bar">
-            <div class="tab active" data-panel="content-${i}">📝 Content</div>
-            ${hasLinks ? `<div class="tab" data-panel="links-${i}">🔗 Links (${r.linkResults.length})</div>` : ''}
-            <div class="tab" data-panel="extracted-${i}">🔬 Extracted</div>
-          </div>
-          <div id="content-${i}"   class="tab-panel active">${contentPanel}</div>
-          ${hasLinks ? `<div id="links-${i}" class="tab-panel">${linksPanel}</div>` : ''}
-          <div id="extracted-${i}" class="tab-panel">${extractedPanel}</div>
-        </div>
-
+            <div class="sim-track"><div class="sim-fill ${pct>60?'high':pct>30?'medium':'low'}" style="width:${pct}%"></div></div>
+          </div>`;
+        }).join('')}
       </div>
-    `;
+    </div>` : ''}
+  `;
+}
+
+// ── Content panel ─────────────────────────────────────────────────────────────
+function buildContentPanel(email) {
+  const evals = email.contentEval || [];
+  if (!evals.length) {
+    return `<p style="color:var(--text-3);font-size:13px;padding:4px 0;">No reference CSV — content accuracy checks skipped. Upload a CSV to enable.</p>`;
   }
 
-  function switchTab(tabEl) {
-    const bar     = tabEl.closest('.tab-bar');
-    const body    = bar.closest('.result-body');
-    const panelId = tabEl.dataset.panel;
+  const pass    = evals.filter(x => x.status === 'pass').length;
+  const fail    = evals.filter(x => x.status === 'fail').length;
+  const missing = evals.filter(x => x.status === 'missing').length;
+  const skip    = evals.filter(x => x.status === 'skip').length;
 
-    // Deactivate all tabs + panels in this card
-    bar.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
-    body.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
-
-    tabEl.classList.add('active');
-    document.getElementById(panelId).classList.add('active');
-  }
-
-  // ── Content panel ───────────────────────────────────────────────────────────
-  function buildContentPanel(r) {
-    if (!r.contentEval.length) {
-      return `<p style="color:var(--text-3);font-size:13px;">
-        No reference CSV loaded — upload a translations CSV to enable content accuracy checks.
-      </p>`;
-    }
-
-    const rows = r.contentEval.map(item => {
-      const simPct  = Math.round(item.similarity * 100);
-      const fillCls = simPct >= 85 ? 'high' : simPct >= 60 ? 'medium' : 'low';
-
-      const badge = {
-        pass:    '<span class="badge badge-pass">✓ PASS</span>',
-        fail:    '<span class="badge badge-fail">✗ FAIL</span>',
-        missing: '<span class="badge badge-missing">? MISSING</span>',
-        skip:    '<span class="badge badge-skip">○ SKIP</span>',
-      }[item.status] || '';
-
-      const simCell = item.similarity > 0
-        ? `<div class="sim-wrap">
-             <div class="sim-track"><div class="sim-fill ${fillCls}" style="width:${simPct}%"></div></div>
-             <span class="sim-label" style="color:${simPct >= 85 ? 'var(--success)' : simPct >= 60 ? 'var(--warn)' : 'var(--danger)'}">${simPct}%</span>
-           </div>`
-        : `<span style="color:var(--text-3);font-size:12px;">${escHtml(item.reason || '—')}</span>`;
-
-      const showDiff = (item.status === 'fail' || item.status === 'missing') &&
-                        (item.expected || item.extracted);
-
-      return `
-        <tr>
-          <td><code>${escHtml(item.key)}</code></td>
-          <td>${badge}</td>
-          <td>${simCell}</td>
-        </tr>
-        ${showDiff ? `
-          <tr class="diff-row">
-            <td colspan="3">
-              <div class="diff-group">
-                ${item.expected ? `
-                  <div class="diff-block diff-expected">
-                    <span class="diff-kw">Expected</span>${escHtml(item.expected)}
-                  </div>` : ''}
-                ${item.extracted ? `
-                  <div class="diff-block diff-got">
-                    <span class="diff-kw">Got</span>${escHtml(item.extracted)}
-                  </div>` : ''}
-              </div>
-            </td>
-          </tr>` : ''}
-      `;
-    }).join('');
-
-    // Summary line
-    const pass    = r.contentEval.filter(x => x.status === 'pass').length;
-    const fail    = r.contentEval.filter(x => x.status === 'fail').length;
-    const missing = r.contentEval.filter(x => x.status === 'missing').length;
-    const skip    = r.contentEval.filter(x => x.status === 'skip').length;
+  const rows = evals.map(item => {
+    const pct     = Math.round(item.similarity * 100);
+    const fillCls = pct >= 85 ? 'high' : pct >= 60 ? 'medium' : 'low';
+    const badge   = { pass:'<span class="badge badge-pass">✓ Pass</span>', fail:'<span class="badge badge-fail">✗ Fail</span>', missing:'<span class="badge badge-missing">? Missing</span>', skip:'<span class="badge badge-skip">○ Skip</span>' }[item.status] || '';
+    const simCell = item.similarity > 0
+      ? `<div class="sim-wrap"><div class="sim-track"><div class="sim-fill ${fillCls}" style="width:${pct}%"></div></div><span class="sim-pct" style="color:${pct>=85?'var(--success)':pct>=60?'var(--warn)':'var(--danger)'}">${pct}%</span></div>`
+      : `<span style="color:var(--text-3);font-size:12px;">${escHtml(item.reason||'—')}</span>`;
+    const showDiff = (item.status === 'fail' || item.status === 'missing') && (item.expected || item.extracted);
 
     return `
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
-        ${pass    ? `<span class="badge badge-pass">✓ ${pass} passed</span>` : ''}
-        ${fail    ? `<span class="badge badge-fail">✗ ${fail} failed</span>` : ''}
-        ${missing ? `<span class="badge badge-missing">? ${missing} missing</span>` : ''}
-        ${skip    ? `<span class="badge badge-skip">○ ${skip} skipped</span>` : ''}
-      </div>
-      <table class="qa-table">
-        <thead>
-          <tr>
-            <th style="width:160px;">Field</th>
-            <th style="width:100px;">Status</th>
-            <th>Match</th>
-          </tr>
-        </thead>
-        <tbody>${rows}</tbody>
-      </table>
-    `;
-  }
-
-  // ── Links panel ─────────────────────────────────────────────────────────────
-  function buildLinksPanel(r) {
-    if (!r.linkResults.length) {
-      return '<p style="color:var(--text-3);font-size:13px;">No links found or link check was skipped.</p>';
-    }
-
-    const rows = r.linkResults.map(l => {
-      const ok     = l.ok;
-      const status = l.error ? l.error : (l.status || '—');
-      const urlShort = l.url.length > 75 ? l.url.slice(0, 72) + '…' : l.url;
-
-      return `
-        <tr>
-          <td style="width:28px;"><span class="${ok ? 'link-ok' : 'link-fail'}">${ok ? '✓' : '✗'}</span></td>
-          <td style="width:72px; font-size:12px; font-weight:700; color:${ok ? 'var(--success)' : 'var(--danger)'};">${escHtml(String(status))}</td>
-          <td><a class="link-url" href="${escHtml(l.url)}" target="_blank" rel="noopener" title="${escHtml(l.url)}">${escHtml(urlShort)}</a></td>
-          <td style="font-size:12px;color:var(--text-3);">${escHtml(l.linkText || '—')}</td>
-          <td style="font-size:11px;color:var(--text-3);">${l.note ? escHtml(l.note) : (l.finalUrl ? `→ ${escHtml(l.finalUrl.slice(0, 60))}` : '')}</td>
-        </tr>
-      `;
-    }).join('');
-
-    const ok   = r.linkResults.filter(l => l.ok).length;
-    const fail = r.linkResults.length - ok;
-
-    return `
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
-        ${ok   ? `<span class="badge badge-pass">✓ ${ok} ok</span>` : ''}
-        ${fail ? `<span class="badge badge-fail">✗ ${fail} broken</span>` : ''}
-      </div>
-      <table class="qa-table">
-        <thead>
-          <tr>
-            <th></th>
-            <th>Status</th>
-            <th>URL</th>
-            <th>Link Text</th>
-            <th>Note</th>
-          </tr>
-        </thead>
-        <tbody>${rows}</tbody>
-      </table>
-    `;
-  }
-
-  // ── Extracted content panel ──────────────────────────────────────────────────
-  function buildExtractedPanel(r) {
-    const ec = r.extractedContent;
-    const fields = [
-      { key: 'Subject Line',     val: ec.subject_line },
-      { key: 'H1 / Headline',    val: ec.h1_text },
-      { key: 'CTA (Primary)',    val: ec.cta_primary_label },
-      { key: 'Hero Image Alt',   val: ec.heroimg_alt },
-      { key: 'Hero Image Src',   val: ec.heroimg_src, trunc: 120 },
-      { key: 'Paragraph Text',   val: ec.paragraph_text1, wrap: true },
-      { key: 'Footer',           val: ec.footer_text },
-    ].filter(f => f.val);
-
-    if (!fields.length) {
-      return '<p style="color:var(--text-3);font-size:13px;">No content could be extracted from this template.</p>';
-    }
-
-    const rows = fields.map(f => {
-      const display = f.trunc && f.val.length > f.trunc
-        ? escHtml(f.val.slice(0, f.trunc)) + '<span style="color:var(--text-3)">…</span>'
-        : escHtml(f.val);
-      return `
-        <tr>
-          <td class="field-key">${escHtml(f.key)}</td>
-          <td class="field-val" ${f.wrap ? 'style="white-space:pre-wrap"' : ''}>${display}</td>
-        </tr>
-      `;
-    }).join('');
-
-    const ctaRows = (r.allCtas || []).length ? `
       <tr>
-        <td class="field-key">All CTAs (${r.allCtas.length})</td>
-        <td class="field-val">
-          ${r.allCtas.map((c, i) =>
-            `<span class="badge ${i === 0 ? 'badge-lang' : 'badge-skip'}" style="margin:2px 4px 2px 0">
-              ${i === 0 ? '★ ' : ''}${escHtml(c.text)}
-            </span>`
-          ).join('')}
-        </td>
+        <td><code>${escHtml(item.key)}</code></td>
+        <td>${badge}</td>
+        <td>${simCell}</td>
       </tr>
-    ` : '';
-
-    return `
-      <table class="extract-table">
-        <tbody>
-          ${rows}
-          ${ctaRows}
-        </tbody>
-      </table>
+      ${showDiff ? `
+      <tr class="diff-row"><td colspan="3">
+        <div class="diff-group">
+          ${item.expected ? `<div class="diff-block diff-expected"><span class="diff-kw">Expected</span>${escHtml(item.expected)}</div>` : ''}
+          ${item.extracted ? `<div class="diff-block diff-got"><span class="diff-kw">Got</span>${escHtml(item.extracted)}</div>` : ''}
+        </div>
+      </td></tr>` : ''}
     `;
+  }).join('');
+
+  return `
+    <div class="flex-gap" style="margin-bottom:12px;">
+      ${pass    ? `<span class="badge badge-pass">✓ ${pass} passed</span>` : ''}
+      ${fail    ? `<span class="badge badge-fail">✗ ${fail} failed</span>` : ''}
+      ${missing ? `<span class="badge badge-missing">? ${missing} missing</span>` : ''}
+      ${skip    ? `<span class="badge badge-skip">○ ${skip} skipped</span>` : ''}
+    </div>
+    <table class="qa-table">
+      <thead><tr><th style="width:160px">Field</th><th style="width:100px">Status</th><th>Match</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
+  `;
+}
+
+// ── Links panel ───────────────────────────────────────────────────────────────
+function buildLinksPanel(email) {
+  const links = email.linkResults || [];
+  if (!links.length) return `<p style="color:var(--text-3);font-size:13px;">No links found or check was skipped.</p>`;
+
+  const rows = links.map(l => {
+    const ok  = l.ok;
+    const st  = l.error || String(l.status || '—');
+    const url = l.url.length > 70 ? l.url.slice(0,67)+'…' : l.url;
+    return `
+      <tr>
+        <td style="width:24px"><span style="color:${ok?'var(--success)':'var(--danger)'};font-weight:700">${ok?'✓':'✗'}</span></td>
+        <td style="width:60px;font-size:12px;font-weight:700;color:${ok?'var(--success)':'var(--danger)'}">${escHtml(st)}</td>
+        <td><a class="link-url" href="${escHtml(l.url)}" target="_blank" rel="noopener" title="${escHtml(l.url)}">${escHtml(url)}</a></td>
+        <td style="font-size:12px;color:var(--text-3)">${escHtml(l.linkText||'')}</td>
+      </tr>
+    `;
+  }).join('');
+
+  const ok   = links.filter(l => l.ok).length;
+  const fail = links.length - ok;
+
+  return `
+    <div class="flex-gap" style="margin-bottom:12px;">
+      ${ok   ? `<span class="badge badge-pass">✓ ${ok} ok</span>` : ''}
+      ${fail ? `<span class="badge badge-fail">✗ ${fail} broken</span>` : ''}
+    </div>
+    <table class="qa-table">
+      <thead><tr><th></th><th>HTTP</th><th>URL</th><th>Text</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
+  `;
+}
+
+// ── Extracted fields panel ─────────────────────────────────────────────────────
+function buildExtractedPanel(email) {
+  const ec = email.extractedContent || {};
+  const ctas = email.allCtas || [];
+  const fields = [
+    { k:'Subject Line',   v: ec.subject_line },
+    { k:'H1 / Headline',  v: ec.h1_text },
+    { k:'CTA (Primary)',  v: ec.cta_primary_label },
+    { k:'Hero Image Alt', v: ec.heroimg_alt },
+    { k:'Paragraph',      v: ec.paragraph_text1, wrap: true },
+    { k:'Footer',         v: ec.footer_text },
+  ].filter(f => f.v);
+
+  if (!fields.length && !ctas.length) {
+    return `<p style="color:var(--text-3);font-size:13px;">No content extracted from this template.</p>`;
   }
 
-  // ── Download report ──────────────────────────────────────────────────────────
-  function downloadReport() {
-    if (!lastReport) return;
-    const ts   = new Date().toISOString().slice(0, 19).replace(/[:.]/g, '-');
-    const blob = new Blob([JSON.stringify(lastReport, null, 2)], { type: 'application/json' });
-    const url  = URL.createObjectURL(blob);
-    const a    = Object.assign(document.createElement('a'), { href: url, download: `qa-report-${ts}.json` });
-    a.click();
-    URL.revokeObjectURL(url);
+  const rows = fields.map(f => `
+    <tr>
+      <td class="fkey">${escHtml(f.k)}</td>
+      <td style="${f.wrap?'white-space:pre-wrap':''}">${escHtml(f.v)}</td>
+    </tr>
+  `).join('');
+
+  const ctaRow = ctas.length ? `
+    <tr>
+      <td class="fkey">All CTAs (${ctas.length})</td>
+      <td class="pill-row">${ctas.map((c,i) => `<span class="badge ${i===0?'badge-lang':'badge-skip'}">${i===0?'★ ':''}${escHtml(c.text)}</span>`).join('')}</td>
+    </tr>
+  ` : '';
+
+  return `<table class="fields-table"><tbody>${rows}${ctaRow}</tbody></table>`;
+}
+
+// ── Run QA (file upload) ──────────────────────────────────────────────────────
+async function runQA() {
+  const btn  = document.getElementById('runBtn');
+  const icon = document.getElementById('runIcon');
+  const text = document.getElementById('runText');
+  btn.disabled = true;
+  icon.innerHTML = '<div class="spinner"></div>';
+  text.textContent = 'Running…';
+  document.getElementById('scanStatus').textContent = '';
+  document.getElementById('scanResults').innerHTML = `
+    <div class="loading-overlay"><div class="spinner-lg"></div><div style="font-size:14px;font-weight:600">Running QA checks…</div></div>
+  `;
+
+  try {
+    const fd = new FormData();
+    htmlFiles.forEach(f => fd.append('emailHtml', f));
+    if (csvFile) fd.append('referenceCsv', csvFile);
+    fd.append('subjectLine',   document.getElementById('subjectLine').value.trim());
+    fd.append('threshold',     document.getElementById('threshold').value);
+    fd.append('skipLinkCheck', document.getElementById('skipLinks').checked);
+    fd.append('locale',        document.getElementById('localeOverride').value.trim());
+
+    const resp = await fetch('/api/run-qa', { method: 'POST', body: fd });
+    const data = await resp.json();
+    if (!resp.ok) throw new Error(data.error || 'QA failed');
+
+    lastReport = data;
+    renderScanResults(data);
+    showToast('QA complete', 'success');
+    document.getElementById('scanStatus').textContent = `Last run: ${new Date().toLocaleTimeString()}`;
+
+  } catch (err) {
+    document.getElementById('scanResults').innerHTML = `
+      <div class="notice warn">⚠️ ${escHtml(err.message)}</div>
+    `;
+    showToast(err.message, 'error');
+  } finally {
+    btn.disabled = false;
+    icon.textContent = '▶';
+    text.textContent = 'Run QA';
+  }
+}
+
+function renderScanResults(data) {
+  const results = data.results || [];
+  if (!results.length && data.csvOnly) {
+    const s = data.summary;
+    document.getElementById('scanResults').innerHTML = `
+      <div class="card">
+        <div class="card-header">📋 CSV Analysis</div>
+        <div class="card-body">
+          <div class="notice success">✓ CSV loaded with ${s.locales?.length||0} locales. Upload an HTML email to start checks.</div>
+          <div class="pill-row mt-3">${(s.locales||[]).map(l=>`<span class="badge badge-lang">${escHtml(l)}</span>`).join('')}</div>
+        </div>
+      </div>
+    `;
+    return;
   }
 
-  // ── Helpers ──────────────────────────────────────────────────────────────────
-  function escHtml(str) {
-    if (str == null) return '';
-    return String(str)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
-  }
+  // Store for click
+  window.emailData = results;
+  document.getElementById('scanResults').innerHTML = `
+    <div class="email-list">
+      ${results.map((r, i) => {
+        const isPass = isEmailPassing(r);
+        const cPass  = (r.contentEval||[]).filter(c=>c.status==='pass').length;
+        const cTotal = (r.contentEval||[]).filter(c=>c.status!=='skip').length;
+        const lPass  = (r.linkResults||[]).filter(l=>l.ok).length;
+        const lTotal = (r.linkResults||[]).length;
+        const lang   = (r.language?.detected||'?').toUpperCase();
+        return `
+          <div class="email-card" onclick="showDetail(emailData[${i}])">
+            <div class="email-status-col">
+              <div class="status-pill ${isPass?'pass':'fail'}">${isPass?'✓ Pass':'✗ Fail'}</div>
+            </div>
+            <div class="email-info">
+              <div class="email-subject">${escHtml(r.filename||r.subject||'Untitled')}</div>
+              <div class="email-from">${escHtml(r.subject||'')}</div>
+            </div>
+            <div class="email-meta-col">
+              <div class="email-scores">
+                <span class="badge badge-lang">${escHtml(lang)}</span>
+                ${cTotal ? `<span class="score-chip ${cPass===cTotal?'ok':'bad'}">Content ${cPass}/${cTotal}</span>` : ''}
+                ${lTotal ? `<span class="score-chip ${lPass===lTotal?'ok':'bad'}">Links ${lPass}/${lTotal}</span>` : ''}
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('')}
+    </div>
+  `;
+}
 
-  function showToast(msg, type = 'success') {
-    const el = document.getElementById('toast');
-    el.textContent = msg;
-    el.className = `toast ${type} show`;
-    clearTimeout(el._timer);
-    el._timer = setTimeout(() => el.classList.remove('show'), 3600);
-  }
+// ── Drop zones ────────────────────────────────────────────────────────────────
+function setupDz(dzId, inputId, labelId, type) {
+  const dz    = document.getElementById(dzId);
+  const input = document.getElementById(inputId);
+  const label = document.getElementById(labelId);
+
+  dz.addEventListener('dragover',  e => { e.preventDefault(); dz.classList.add('drag-over'); });
+  dz.addEventListener('dragleave', () => dz.classList.remove('drag-over'));
+  dz.addEventListener('drop', e => {
+    e.preventDefault(); dz.classList.remove('drag-over');
+    const files = Array.from(e.dataTransfer.files).filter(f => type==='html' ? /\.html?$/i.test(f.name) : /\.csv$/i.test(f.name));
+    if (files.length) applyFiles(files, type, dz, label);
+  });
+  input.addEventListener('change', e => {
+    const files = Array.from(e.target.files);
+    if (files.length) applyFiles(files, type, dz, label);
+  });
+}
+
+function applyFiles(files, type, dz, label) {
+  if (type === 'html') { htmlFiles = files; label.innerHTML = `✓ ${escHtml(files.length===1?files[0].name:`${files.length} files`)} <button class="upload-clear" onclick="clearDz('html')">✕</button>`; }
+  else                 { csvFile  = files[0]; label.innerHTML = `✓ ${escHtml(files[0].name)} <button class="upload-clear" onclick="clearDz('csv')">✕</button>`; }
+  dz.classList.add('filled');
+  label.classList.add('show');
+}
+
+function clearDz(type) {
+  if (type === 'html') { htmlFiles=[]; resetDz('dzHtml','htmlLabel','inputHtml'); }
+  else                  { csvFile=null; resetDz('dzCsv','csvLabel','inputCsv'); }
+}
+function resetDz(dzId, labelId, inputId) {
+  document.getElementById(dzId).classList.remove('filled');
+  const l = document.getElementById(labelId); l.innerHTML=''; l.classList.remove('show');
+  document.getElementById(inputId).value='';
+}
+
+setupDz('dzHtml', 'inputHtml', 'htmlLabel', 'html');
+setupDz('dzCsv',  'inputCsv',  'csvLabel',  'csv');
+
+// ── Download report ────────────────────────────────────────────────────────────
+function downloadReport() {
+  if (!lastReport) return;
+  const ts   = new Date().toISOString().slice(0,19).replace(/[:.]/g,'-');
+  const blob = new Blob([JSON.stringify(lastReport,null,2)], { type:'application/json' });
+  const url  = URL.createObjectURL(blob);
+  Object.assign(document.createElement('a'), { href:url, download:`qa-report-${ts}.json` }).click();
+  URL.revokeObjectURL(url);
+}
+
+// ── Toast ──────────────────────────────────────────────────────────────────────
+function showToast(msg, type='success') {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = `toast ${type} show`;
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.classList.remove('show'), 3500);
+}
+
+// ── Helpers ────────────────────────────────────────────────────────────────────
+function escHtml(s) {
+  if (s==null) return '';
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+checkGmailStatus();
 </script>
-
 </body>
 </html>
