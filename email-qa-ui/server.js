@@ -20,6 +20,7 @@ import stringSimilarity from 'string-similarity';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import fs from 'fs';
+import puppeteer from 'puppeteer';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -503,6 +504,12 @@ app.post(
         });
       }
 
+      // ── Request params ──
+      const subjectLine = req.body?.subjectLine || '';
+      const localeOverride = req.body?.locale || '';
+      const threshold = parseFloat(req.body?.threshold) || 0.85;
+      const skipLinks = req.body?.skipLinkCheck === 'true' || req.body?.skipLinkCheck === true;
+
       // ── Process each HTML file (existing logic) ──
       const results = [];
 
@@ -572,6 +579,64 @@ app.post(
     }
   }
 );
+
+// ─── API: SCREENSHOT ─────────────────────────────────────────────────────────
+// POST /api/screenshot   body: { html: string, runId: string }
+// Returns: { desktop: "/screenshots/<runId>-desktop.png", mobile: "...", dark: "..." }
+
+const SCREENSHOTS_DIR = path.join(__dirname, 'public', 'screenshots');
+if (!fs.existsSync(SCREENSHOTS_DIR)) fs.mkdirSync(SCREENSHOTS_DIR, { recursive: true });
+
+const VIEWPORTS = [
+  { name: 'desktop', width: 1024, height: 768, dark: false },
+  { name: 'mobile',  width: 375,  height: 812, dark: false },
+  { name: 'dark',    width: 375,  height: 812, dark: true  },
+];
+
+app.post('/api/screenshot', express.json({ limit: '10mb' }), async (req, res) => {
+  const { html, runId } = req.body || {};
+  if (!html || !runId) return res.status(400).json({ error: 'html and runId are required' });
+
+  let browser;
+  try {
+    browser = await puppeteer.launch({ headless: true, args: ['--no-sandbox', '--disable-setuid-sandbox'] });
+    const results = {};
+
+    for (const vp of VIEWPORTS) {
+      const page = await browser.newPage();
+      await page.setViewport({ width: vp.width, height: vp.height, deviceScaleFactor: 2 });
+
+      if (vp.dark) {
+        await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'dark' }]);
+      }
+
+      // Wrap bare HTML in a minimal shell if it lacks <html>
+      const fullHtml = html.trimStart().startsWith('<!') || html.trimStart().startsWith('<html')
+        ? html
+        : `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;background:#fff}</style></head><body>${html}</body></html>`;
+
+      await page.setContent(fullHtml, { waitUntil: 'networkidle0', timeout: 15000 });
+
+      // Let web fonts settle
+      await new Promise(r => setTimeout(r, 400));
+
+      const filename = `${runId}-${vp.name}.png`;
+      const filepath = path.join(SCREENSHOTS_DIR, filename);
+      await page.screenshot({ path: filepath, fullPage: true });
+      await page.close();
+
+      results[vp.name] = `/screenshots/${filename}`;
+    }
+
+    console.log(`📸  Screenshots saved for run ${runId}`);
+    res.json({ success: true, ...results });
+  } catch (err) {
+    console.error('[Screenshot Error]', err);
+    res.status(500).json({ error: err.message });
+  } finally {
+    if (browser) await browser.close();
+  }
+});
 
 // ─── START ───────────────────────────────────────────────────────────────────
 

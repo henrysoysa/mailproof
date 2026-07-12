@@ -833,6 +833,7 @@ async function main() {
         language,
         contentEval,
         linkResults,
+        rawHtml: html,
         allCtas: extracted.all_ctas || [],
         extractedContent: {
           h1_text: extracted.h1_text,

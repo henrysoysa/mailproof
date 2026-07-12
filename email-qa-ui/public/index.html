@@ -308,6 +308,8 @@ const state = {
   checkRunning: false,
   pipelineStep: -1,
   runs: SEED_RUNS,
+  // screenshot state keyed by runId: 'idle' | 'loading' | { desktop, mobile, dark } | 'error:<msg>'
+  screenshots: {},
 };
 
 // ─── HELPERS ───────────────────────────────────────────────────────────────
@@ -428,22 +430,72 @@ function renderViolations(run) {
   return `<div style="display:flex;flex-direction:column;gap:10px">${cards}</div>`;
 }
 
-function renderScreenshots() {
+function renderScreenshots(run) {
+  const ss = state.screenshots[run.id];
+
+  // No source HTML — seed runs don't have captured HTML
+  if (!run.sourceHtml) {
+    return `<div style="font:500 13px 'IBM Plex Sans',sans-serif;color:rgba(20,21,26,.4);padding:20px 0">
+      Screenshots are generated from live runs. Open a run created via New check to see rendered previews.
+    </div>`;
+  }
+
+  // Trigger screenshot generation on first view
+  if (!ss) {
+    state.screenshots[run.id] = 'loading';
+    generateScreenshots(run.id, run.sourceHtml);
+  }
+
+  if (ss === 'loading' || !ss) {
+    return `
+      <div style="display:flex;align-items:center;gap:10px;font:500 13px 'IBM Plex Sans',sans-serif;color:rgba(20,21,26,.5);padding:20px 0">
+        <span style="width:16px;height:16px;border-radius:50%;border:2px solid #4f5bd5;border-top-color:transparent;display:inline-block" class="mp-spin"></span>
+        Rendering screenshots with Puppeteer…
+      </div>`;
+  }
+
+  if (typeof ss === 'string' && ss.startsWith('error:')) {
+    return `<div style="font:500 13px 'IBM Plex Sans',sans-serif;color:#c23b31;padding:20px 0">Screenshot failed: ${esc(ss.slice(6))}</div>`;
+  }
+
+  const panels = [
+    { label: 'Desktop · 1024px', key: 'desktop', width: '620px' },
+    { label: 'Mobile · 375px',   key: 'mobile',  width: '375px' },
+    { label: 'Dark mode · 375px', key: 'dark',   width: '375px' },
+  ];
+
   return `
     <div style="display:flex;gap:22px;flex-wrap:wrap;align-items:flex-start">
-      <div>
-        <div style="font:600 11.5px 'IBM Plex Sans',sans-serif;color:rgba(20,21,26,.5);margin-bottom:8px">Desktop · 1024px</div>
-        <div style="width:620px;max-width:70vw;border:1px solid rgba(20,21,26,.1);border-radius:10px;overflow:hidden;box-shadow:0 1px 4px rgba(20,21,26,.06);background:#f0eff0;min-height:200px;display:flex;align-items:center;justify-content:center">
-          <div style="font:500 13px 'IBM Plex Sans',sans-serif;color:rgba(20,21,26,.3);padding:40px">Screenshots not available in prototype</div>
-        </div>
-      </div>
-      <div>
-        <div style="font:600 11.5px 'IBM Plex Sans',sans-serif;color:rgba(20,21,26,.5);margin-bottom:8px">Mobile · 375px</div>
-        <div style="width:375px;border:1px solid rgba(20,21,26,.1);border-radius:10px;overflow:hidden;box-shadow:0 1px 4px rgba(20,21,26,.06);background:#f0eff0;min-height:200px;display:flex;align-items:center;justify-content:center">
-          <div style="font:500 13px 'IBM Plex Sans',sans-serif;color:rgba(20,21,26,.3);padding:40px;text-align:center">Screenshots not available</div>
-        </div>
-      </div>
+      ${panels.map(p => `
+        <div>
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+            <div style="font:600 11.5px 'IBM Plex Sans',sans-serif;color:rgba(20,21,26,.5)">${esc(p.label)}</div>
+            <a href="${esc(ss[p.key])}" download style="font:600 11px 'IBM Plex Sans',sans-serif;color:#4f5bd5">↓ PNG</a>
+          </div>
+          <div style="width:${p.width};max-width:90vw;border:1px solid rgba(20,21,26,.1);border-radius:10px;overflow:hidden;box-shadow:0 1px 4px rgba(20,21,26,.06)">
+            <img src="${esc(ss[p.key])}" style="width:100%;display:block" loading="lazy" alt="${esc(p.label)}">
+          </div>
+        </div>`).join('')}
     </div>`;
+}
+
+async function generateScreenshots(runId, html) {
+  try {
+    const resp = await fetch('/api/screenshot', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ html, runId }),
+    });
+    const data = await resp.json();
+    if (!resp.ok || !data.success) throw new Error(data.error || 'Screenshot failed');
+    state.screenshots[runId] = { desktop: data.desktop, mobile: data.mobile, dark: data.dark };
+  } catch (err) {
+    state.screenshots[runId] = `error:${err.message}`;
+  }
+  // Re-render if user is still on the screenshots tab for this run
+  if (state.view === 'detail' && state.selectedRunId === runId && state.detailTab === 'screenshots') {
+    render();
+  }
 }
 
 function renderSectionsTab(run) {
@@ -518,7 +570,7 @@ function renderDetail() {
   let tabContent = '';
   if (state.detailTab === 'assertions') tabContent = renderAssertions(run);
   else if (state.detailTab === 'violations') tabContent = renderViolations(run);
-  else if (state.detailTab === 'screenshots') tabContent = renderScreenshots();
+  else if (state.detailTab === 'screenshots') tabContent = renderScreenshots(run);
   else if (state.detailTab === 'sections') tabContent = renderSectionsTab(run);
 
   return `
@@ -564,9 +616,15 @@ function renderNewCheck() {
         </div>
       </div>
     </div>` : `
-    <div>
-      <div style="font:600 12px 'IBM Plex Sans',sans-serif;color:#181920;margin-bottom:6px">HTML file path</div>
-      <input class="mp-input" placeholder="fixtures/summer-sale.html">
+    <div style="display:flex;flex-direction:column;gap:14px">
+      <div>
+        <div style="font:600 12px 'IBM Plex Sans',sans-serif;color:#181920;margin-bottom:6px">HTML file <span style="color:rgba(20,21,26,.4);font-weight:500">required</span></div>
+        <input type="file" id="inp-html-file" accept=".html,.htm" style="font:500 13px 'IBM Plex Sans',sans-serif;color:#181920;width:100%;padding:8px 0;cursor:pointer">
+      </div>
+      <div>
+        <div style="font:600 12px 'IBM Plex Sans',sans-serif;color:#181920;margin-bottom:6px">CSV brief <span style="color:rgba(20,21,26,.4);font-weight:500">optional — uses default if omitted</span></div>
+        <input type="file" id="inp-csv-file" accept=".csv" style="font:500 13px 'IBM Plex Sans',sans-serif;color:#181920;width:100%;padding:8px 0;cursor:pointer">
+      </div>
     </div>`;
 
   const pipeline = state.checkRunning ? `
@@ -687,10 +745,19 @@ function setSource(s) { state.source = s; render(); }
 
 function startCheck() {
   if (state.checkRunning) return;
-  // Capture input values before re-render wipes them
+
+  // Capture ALL DOM values before render() wipes them
   const sender = document.getElementById('inp-sender')?.value ?? state.sender;
   const subject = document.getElementById('inp-subject')?.value ?? state.subject;
   const since = document.getElementById('inp-since')?.value ?? state.since;
+  const htmlFile = document.getElementById('inp-html-file')?.files?.[0] ?? null;
+  const csvFile = document.getElementById('inp-csv-file')?.files?.[0] ?? null;
+
+  if (state.source === 'file' && !htmlFile) {
+    alert('Please select an HTML file to check.');
+    return;
+  }
+
   state.sender = sender;
   state.subject = subject;
   state.since = since;
@@ -701,14 +768,7 @@ function startCheck() {
   if (state.source === 'inbox') {
     runInboxScan(sender, subject, since);
   } else {
-    runPipelineAnimation(() => {
-      state.checkRunning = false;
-      state.pipelineStep = -1;
-      state.view = 'detail';
-      state.selectedRunId = state.runs[0].id;
-      state.detailTab = 'assertions';
-      render();
-    });
+    runFileCheck(htmlFile, csvFile);
   }
 }
 
@@ -742,7 +802,9 @@ async function runInboxScan(sender, subject, since) {
     if (!resp.ok || !data.success) throw new Error(data.error || 'Scan failed');
 
     runPipelineAnimation(() => {
-      const newRun = mapScanResultToRun(data);
+      const emails = data.emails || data.results || [];
+      const rawHtml = emails[0]?.rawHtml || null;
+      const newRun = mapScanResultToRun(data, null, rawHtml);
       state.runs = [newRun, ...state.runs];
       state.checkRunning = false;
       state.pipelineStep = -1;
@@ -777,21 +839,97 @@ async function runInboxScan(sender, subject, since) {
   }
 }
 
-function mapScanResultToRun(data) {
+async function runFileCheck(htmlFile, csvFile) {
+  let step = 0;
+  const adv = setInterval(() => {
+    if (step < 2) { state.pipelineStep = step++; render(); }
+  }, 300);
+
+  // Read HTML content for screenshot generation
+  const sourceHtml = await htmlFile.text();
+
+  try {
+    const fd = new FormData();
+    fd.append('emailHtml', htmlFile);
+    if (csvFile) fd.append('referenceCsv', csvFile);
+
+    const resp = await fetch('/api/run-qa', { method: 'POST', body: fd });
+    clearInterval(adv);
+    state.pipelineStep = 3;
+    render();
+
+    const data = await resp.json();
+    if (!resp.ok || !data.success) throw new Error(data.error || 'QA run failed');
+
+    runPipelineAnimation(() => {
+      const newRun = mapScanResultToRun(data, htmlFile.name, sourceHtml);
+      state.runs = [newRun, ...state.runs];
+      state.checkRunning = false;
+      state.pipelineStep = -1;
+      state.view = 'detail';
+      state.selectedRunId = newRun.id;
+      state.detailTab = 'assertions';
+      render();
+    });
+  } catch (err) {
+    clearInterval(adv);
+    const id = 'err-' + Date.now();
+    const errRun = {
+      id, shortId: id.slice(-8), status: 'error',
+      statusLabel: STATUS_META.error.label, statusBg: STATUS_META.error.bg, statusFg: STATUS_META.error.fg,
+      createdAt: fmtDate(), durationLabel: '—',
+      sender: '(local file)', subject: htmlFile.name,
+      csvPath: csvFile?.name || 'default CSV', csvSha: '—',
+      assertTotal: 0, assertPassed: 0, errCount: 0, warnCount: 0,
+      isError: true, isNotError: false,
+      errorMessage: err.message,
+      assertSummary: '—', violationSummary: '—',
+      assertions: [], violations: [], sections: [],
+    };
+    state.runs = [errRun, ...state.runs];
+    state.checkRunning = false;
+    state.pipelineStep = -1;
+    state.view = 'detail';
+    state.selectedRunId = id;
+    state.detailTab = 'assertions';
+    render();
+  }
+}
+
+function mapScanResultToRun(data, sourceLabel, sourceHtml) {
   const emails = data.emails || data.results || [];
   const first = emails[0] || {};
   const summary = first.summary || {};
   const assertPassed = summary.contentPass || 0;
   const assertTotal = summary.contentTotal || 0;
+  const locale = first.language?.detected || '';
+
+  // Skip-status assertions (push fields, preheader) are informational only
+  const evalItems = (first.contentEval || []).filter(e => e.status !== 'skip');
   const status = summary.overall === 'pass' ? 'passed' : 'failed';
   const sm = STATUS_META[status];
 
-  const assertions = (first.contentEval || []).map(e => {
+  const assertions = evalItems.map(e => {
     const aStatus = e.status === 'pass' ? 'pass' : (e.status === 'missing' ? 'missing_section' : 'fail');
-    return decorateAssertion({ sectionId: e.key, expected: e.expected || '', actual: e.extracted || '', match: 'normalized', severity: 'error', status: aStatus, note: e.reason || null });
+    const matchType = e.similarity != null ? `${Math.round(e.similarity * 100)}% sim` : 'normalized';
+    return decorateAssertion({
+      sectionId: e.key,
+      expected: e.expected || '',
+      actual: e.extracted || e.status === 'missing' ? (e.extracted || '') : '',
+      match: matchType,
+      severity: aStatus === 'fail' ? 'error' : 'warning',
+      status: aStatus,
+      note: e.reason || null,
+    });
   });
-  const violations = (first.linkResults || []).filter(l => !l.ok).map(l =>
-    decorateViolation({ ruleId: 'LINK' + (l.status || '0'), severity: 'error', message: `Link check failed: ${l.url} — ${l.error || l.status}`, snippet: null })
+
+  const linkViolations = (first.linkResults || []).filter(l => !l.ok).map(l =>
+    decorateViolation({
+      ruleId: 'LINK' + (l.status || 'ERR'),
+      severity: 'error',
+      message: `Broken link: "${l.linkText || l.url}" — ${l.error || ('HTTP ' + l.status)}`,
+      snippet: l.url,
+    })
   );
 
   const id = 'live-' + Date.now();
@@ -799,13 +937,18 @@ function mapScanResultToRun(data) {
     id, shortId: id.slice(-8), status,
     statusLabel: sm.label, statusBg: sm.bg, statusFg: sm.fg,
     createdAt: fmtDate(), durationLabel: '—',
-    sender: first.from || first.sender || '(inbox)', subject: first.subject || '(inbox scan)',
-    csvPath: 'briefs/summer-sale.csv', csvSha: '—',
-    assertTotal, assertPassed, errCount: assertions.filter(a => a.status === 'fail').length, warnCount: violations.filter(v => v.severity === 'warning').length,
+    sender: first.from || sourceLabel || '(local file)',
+    subject: first.subject || first.filename || '(email check)',
+    csvPath: data.summary?.referenceLocales?.join(', ') || 'default CSV',
+    csvSha: locale ? `locale: ${locale}` : '—',
+    assertTotal: evalItems.length, assertPassed,
+    errCount: assertions.filter(a => a.status === 'fail').length,
+    warnCount: linkViolations.filter(v => v.severity === 'warning').length,
     hasAnnotations: false, hasOrphan: false, isError: false, isNotError: true,
-    assertSummary: `${assertPassed} / ${assertTotal} passed`,
-    violationSummary: `${violations.filter(v=>v.severity==='error').length} errors, ${violations.filter(v=>v.severity==='warning').length} warnings`,
-    assertions, violations, sections: [],
+    assertSummary: `${assertPassed} / ${evalItems.length} passed`,
+    violationSummary: `${linkViolations.filter(v=>v.severity==='error').length} errors, ${linkViolations.filter(v=>v.severity==='warning').length} warnings`,
+    assertions, violations: linkViolations, sections: [],
+    sourceHtml: sourceHtml || null,
   };
 }
 

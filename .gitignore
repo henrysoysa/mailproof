@@ -3,3 +3,4 @@ node_modules/
 qa-report-*.json
 *.log
 .DS_Store
+email-qa-ui/public/screenshots/*.png
