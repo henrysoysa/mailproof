@@ -1,0 +1,20 @@
+{
+  "name": "email-qa-scanner",
+  "version": "1.0.0",
+  "description": "E2E email QA scanner — connects to Gmail via IMAP, extracts translated content, evaluates accuracy against a reference CSV, and checks links.",
+  "type": "module",
+  "main": "scan-inbox.js",
+  "scripts": {
+    "scan": "node scan-inbox.js",
+    "scan:dry": "DRY_RUN=true node scan-inbox.js"
+  },
+  "dependencies": {
+    "imapflow": "^1.0.164",
+    "cheerio": "^1.0.0-rc.12",
+    "csv-parse": "^5.5.6",
+    "mailparser": "^3.7.1",
+    "string-similarity": "^4.0.4",
+    "dotenv": "^16.4.5",
+    "chalk": "^5.3.0"
+  }
+}
