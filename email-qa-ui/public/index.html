@@ -76,6 +76,14 @@
   .stat-card { background: #fff; border: 1px solid rgba(20,21,26,.08); border-radius: 9px; padding: 12px 18px; }
   .stat-num { font: 700 18px 'IBM Plex Sans', sans-serif; color: #181920; }
   .stat-label { font: 500 11.5px 'IBM Plex Sans', sans-serif; color: rgba(20,21,26,.5); }
+
+  .locale-matrix { overflow-x: auto; border: 1px solid rgba(20,21,26,.08); border-radius: 10px; background: #fff; }
+  .locale-matrix-inner { display: flex; min-width: max-content; }
+  .locale-key-col { min-width: 160px; flex: none; display: flex; flex-direction: column; position: sticky; left: 0; background: #fff; z-index: 2; border-right: 1px solid rgba(20,21,26,.08); }
+  .locale-locale-col { min-width: 140px; max-width: 200px; flex: 1; display: flex; flex-direction: column; border-right: 1px solid rgba(20,21,26,.06); }
+  .locale-locale-col:last-child { border-right: none; }
+  .locale-cell { padding: 8px 10px; border-bottom: 1px solid rgba(20,21,26,.05); min-height: 54px; }
+  .locale-key-cell { padding: 8px 12px; border-bottom: 1px solid rgba(20,21,26,.05); min-height: 54px; display: flex; align-items: center; }
 </style>
 </head>
 <body>
@@ -131,11 +139,13 @@ function decorateAssertion(a) {
   const sm = A_STATUS_META[a.status] || A_STATUS_META.fail;
   const sev = SEV_META[a.severity] || SEV_META.error;
   const isFail = a.status === 'fail';
+  const isExtracted = a.match === 'extracted';
   return {
     ...a,
     statusLabel: sm.label, statusBg: sm.bg, statusFg: sm.fg,
     sevBg: sev.bg, sevFg: sev.fg,
-    showDiff: a.status !== 'missing_section',
+    showDiff: !isExtracted && a.status !== 'missing_section',
+    showExtracted: isExtracted,
     showMissing: a.status === 'missing_section',
     actualBg: isFail ? '#fdeceb' : '#eafaf3',
     actualBorder: isFail ? '1px solid rgba(209,69,61,.2)' : '1px solid rgba(18,135,106,.2)',
@@ -305,6 +315,8 @@ const state = {
   sender: '',
   subject: '',
   since: '',
+  skipContentEval: true,
+  maxEmails: 10,
   checkRunning: false,
   pipelineStep: -1,
   runs: SEED_RUNS,
@@ -370,6 +382,10 @@ function renderRunsList() {
 // ─── VIEW: RUN DETAIL ──────────────────────────────────────────────────────
 
 function renderAssertions(run) {
+  const rawBanner = run.isRawMode ? `
+    <div style="display:flex;align-items:center;gap:8px;background:#e7e9fc;border:1px solid rgba(79,91,213,.2);border-radius:8px;padding:10px 14px;margin-bottom:14px;font:500 12.5px 'IBM Plex Sans',sans-serif;color:#3a45b0">
+      <span style="font-weight:700">Raw extract mode</span> — no reference CSV matched. Showing extracted email content below. To run content checks, upload a CSV brief in New check.
+    </div>` : '';
   const orphanBanner = run.hasOrphan ? `
     <div style="display:flex;align-items:center;gap:8px;background:#fdf3e4;border:1px solid rgba(185,116,10,.25);border-radius:8px;padding:10px 14px;margin-bottom:14px;font:500 12.5px 'IBM Plex Sans',sans-serif;color:#7a4d08">
       <span style="font-weight:700">ORPHAN_SECTION</span> — marker <span style="font-family:'IBM Plex Mono',monospace">promo_terms</span> found in HTML but has no row in the CSV brief.
@@ -377,7 +393,13 @@ function renderAssertions(run) {
 
   const cards = run.assertions.map(a => {
     let detail = '';
-    if (a.showDiff) {
+    if (a.showExtracted) {
+      detail = `
+        <div class="diff-box" style="background:#faf9f7;border:1px solid rgba(20,21,26,.08);margin-top:10px">
+          <div class="diff-label" style="color:rgba(20,21,26,.4)">Extracted</div>
+          <div class="diff-text">${esc(a.actual)}</div>
+        </div>`;
+    } else if (a.showDiff) {
       detail = `
         <div class="diff-grid" style="margin-top:10px">
           <div class="diff-box" style="background:#faf9f7;border:1px solid rgba(20,21,26,.08)">
@@ -406,7 +428,7 @@ function renderAssertions(run) {
       </div>`;
   }).join('');
 
-  return `${orphanBanner}<div style="display:flex;flex-direction:column;gap:10px">${cards}</div>`;
+  return `${rawBanner}${orphanBanner}<div style="display:flex;flex-direction:column;gap:10px">${cards}</div>`;
 }
 
 function renderViolations(run) {
@@ -516,6 +538,81 @@ function renderSectionsTab(run) {
     </div>`;
 }
 
+function renderLocaleMatrix(run) {
+  const m = run.localeMatrix;
+  if (!m || !m.locales.length) {
+    return `<div style="font:500 13px 'IBM Plex Sans',sans-serif;color:rgba(20,21,26,.4);padding:20px 0">No locale data available.</div>`;
+  }
+
+  const STATUS_COLORS = {
+    pass:    { bg: '#eafaf3', fg: '#12876a' },
+    fail:    { bg: '#fdeceb', fg: '#c23b31' },
+    missing: { bg: '#fff7e0', fg: '#8a6d00' },
+    skip:    { bg: 'rgba(20,21,26,.06)', fg: 'rgba(20,21,26,.4)' },
+  };
+
+  const localeCol = (locale) => {
+    const hdrBg = '#faf9f7';
+    return `
+    <div class="locale-locale-col">
+      <div style="font:700 11px 'IBM Plex Mono',monospace;color:#181920;padding:8px 10px;border-bottom:1px solid rgba(20,21,26,.08);background:${hdrBg}">
+        ${esc(locale.toUpperCase())}
+      </div>
+      <div style="font:500 10.5px 'IBM Plex Sans',sans-serif;color:rgba(20,21,26,.45);padding:4px 10px 8px;border-bottom:1px solid rgba(20,21,26,.08);background:${hdrBg};white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${esc(m.emailMeta[locale]?.subject || '')}">
+        ${esc(m.emailMeta[locale]?.subject || '—')}
+      </div>
+      ${m.keys.map(key => {
+        const cell = m.cells[locale]?.[key] || { status: 'missing', actual: '' };
+        const c = STATUS_COLORS[cell.status] || STATUS_COLORS.skip;
+        const dot = `<span style="width:5px;height:5px;border-radius:50%;background:${c.fg};display:inline-block;margin-right:5px;flex:none"></span>`;
+        const actual = cell.actual ? `<div style="font:500 10px 'IBM Plex Mono',monospace;color:rgba(20,21,26,.55);margin-top:3px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical" title="${esc(cell.actual)}">${esc(cell.actual)}</div>` : '';
+        return `
+          <div class="locale-cell">
+            <div style="display:flex;align-items:center">
+              ${dot}<span style="font:700 9.5px 'IBM Plex Sans',sans-serif;text-transform:uppercase;letter-spacing:.04em;color:${c.fg}">${cell.status}</span>
+            </div>
+            ${actual}
+          </div>`;
+      }).join('')}
+    </div>`;
+  };
+
+  const keyCol = `
+    <div class="locale-key-col">
+      <div style="font:600 11px 'IBM Plex Sans',sans-serif;text-transform:uppercase;letter-spacing:.04em;color:rgba(20,21,26,.4);padding:8px 12px;border-bottom:1px solid rgba(20,21,26,.08);background:#faf9f7">Content key</div>
+      <div style="padding:4px 12px 8px;border-bottom:1px solid rgba(20,21,26,.08);background:#faf9f7;font:500 10.5px 'IBM Plex Sans',sans-serif;color:rgba(20,21,26,.3)">Subject line</div>
+      ${m.keys.map(key => `
+        <div class="locale-key-cell">
+          <div style="font:600 11px 'IBM Plex Mono',monospace;color:#181920">${esc(key)}</div>
+        </div>`).join('')}
+    </div>`;
+
+  const localePassCounts = m.locales.map(locale => {
+    const total = m.keys.filter(k => (m.cells[locale]?.[k]?.status || 'missing') !== 'skip').length;
+    const pass = m.keys.filter(k => m.cells[locale]?.[k]?.status === 'pass').length;
+    return { locale, pass, total };
+  });
+
+  const summaryBar = `
+    <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px">
+      ${localePassCounts.map(({ locale, pass, total }) => {
+        const allPass = pass === total && total > 0;
+        const bg = allPass ? '#eafaf3' : '#fdeceb';
+        const fg = allPass ? '#12876a' : '#c23b31';
+        return `<span style="font:600 11px 'IBM Plex Sans',sans-serif;padding:4px 10px;border-radius:999px;background:${bg};color:${fg}">${esc(locale.toUpperCase())} · ${pass}/${total}</span>`;
+      }).join('')}
+    </div>`;
+
+  return `
+    ${summaryBar}
+    <div class="locale-matrix">
+      <div class="locale-matrix-inner">
+        ${keyCol}
+        ${m.locales.map(localeCol).join('')}
+      </div>
+    </div>`;
+}
+
 function renderDetail() {
   const run = state.runs.find(r => r.id === state.selectedRunId) || state.runs[0];
   const backLink = `<div style="margin-bottom:6px"><a href="#" onclick="backToRuns(event);return false" style="font:600 12px 'IBM Plex Sans',sans-serif;color:rgba(20,21,26,.5)">← Runs</a></div>`;
@@ -561,6 +658,7 @@ function renderDetail() {
     { id: 'violations', label: 'Lint violations' },
     { id: 'screenshots', label: 'Screenshots' },
     { id: 'sections', label: 'Sections' },
+    ...(run.hasMultiLocale ? [{ id: 'locales', label: `Locales (${run.localeMatrix?.locales?.length || 0})` }] : []),
   ];
   const tabsHtml = TABS.map(t => {
     const cls = t.id === state.detailTab ? 'mp-tabbtn tab-active' : 'mp-tabbtn tab-idle';
@@ -572,6 +670,7 @@ function renderDetail() {
   else if (state.detailTab === 'violations') tabContent = renderViolations(run);
   else if (state.detailTab === 'screenshots') tabContent = renderScreenshots(run);
   else if (state.detailTab === 'sections') tabContent = renderSectionsTab(run);
+  else if (state.detailTab === 'locales') tabContent = renderLocaleMatrix(run);
 
   return `
     ${backLink}${heading}
@@ -615,6 +714,16 @@ function renderNewCheck() {
           <input class="mp-input" id="inp-since" placeholder="2026-07-01" value="${esc(state.since)}" oninput="state.since=this.value">
         </div>
       </div>
+      <div style="display:flex;gap:12px;align-items:flex-end">
+        <div style="width:100px">
+          <div style="font:600 12px 'IBM Plex Sans',sans-serif;color:#181920;margin-bottom:6px">Max emails</div>
+          <input class="mp-input" id="inp-max-emails" type="number" min="1" max="50" value="${esc(String(state.maxEmails))}" oninput="state.maxEmails=parseInt(this.value)||10">
+        </div>
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font:500 12.5px 'IBM Plex Sans',sans-serif;color:#181920;padding-bottom:10px">
+          <input type="checkbox" id="inp-skip-content" ${state.skipContentEval ? 'checked' : ''} onchange="state.skipContentEval=this.checked">
+          Skip content check — just extract &amp; check links
+        </label>
+      </div>
     </div>` : `
     <div style="display:flex;flex-direction:column;gap:14px">
       <div>
@@ -636,10 +745,6 @@ function renderNewCheck() {
     <div style="font:700 22px 'IBM Plex Sans',sans-serif;color:#14151a;margin-bottom:4px">New check</div>
     <div style="font:500 13px 'IBM Plex Sans',sans-serif;color:rgba(20,21,26,.5);margin-bottom:22px">Runs the full pipeline: ingest → fetch → parse → verify → lint → render → store</div>
     <div style="background:#fff;border:1px solid rgba(20,21,26,.08);border-radius:10px;padding:24px;max-width:560px;display:flex;flex-direction:column;gap:16px">
-      <div>
-        <div style="font:600 12px 'IBM Plex Sans',sans-serif;color:#181920;margin-bottom:6px">CSV brief</div>
-        <input class="mp-input" value="briefs/summer-sale.csv" readonly>
-      </div>
       <div style="display:flex;gap:16px;font:500 12.5px 'IBM Plex Sans',sans-serif;color:#181920">
         <label style="display:flex;align-items:center;gap:6px;cursor:pointer">
           <input type="radio" name="mp-source" ${state.source === 'inbox' ? 'checked' : ''} onchange="setSource('inbox')"> Connected inbox (IMAP)
@@ -651,7 +756,7 @@ function renderNewCheck() {
       ${inboxFields}
       <div style="display:flex;align-items:center;gap:12px;margin-top:6px">
         <button class="mp-btn-primary" ${state.checkRunning ? 'disabled style="opacity:.85"' : ''} onclick="startCheck()">${state.checkRunning ? 'Running…' : 'Run check'}</button>
-        <span style="font:500 11.5px 'IBM Plex Mono',monospace;color:rgba(20,21,26,.4)">mailproof check --csv briefs/summer-sale.csv</span>
+        <span style="font:500 11.5px 'IBM Plex Mono',monospace;color:rgba(20,21,26,.4)">${state.source === 'inbox' ? `mailproof check --sender ${esc(state.sender || '<address>')}` : 'mailproof check --file <email.html>'}</span>
       </div>
       ${pipeline}
     </div>`;
@@ -724,7 +829,16 @@ function render() {
 
 // ─── ACTIONS ───────────────────────────────────────────────────────────────
 
-function go(view) { state.view = view; render(); }
+function go(view) {
+  if (view === 'new-check') {
+    // Always start fresh — don't pre-fill with previous run's filters
+    state.sender = '';
+    state.subject = '';
+    state.since = '';
+  }
+  state.view = view;
+  render();
+}
 
 function openRun(id) {
   state.selectedRunId = id;
@@ -750,6 +864,8 @@ function startCheck() {
   const sender = document.getElementById('inp-sender')?.value ?? state.sender;
   const subject = document.getElementById('inp-subject')?.value ?? state.subject;
   const since = document.getElementById('inp-since')?.value ?? state.since;
+  const skipContentEval = document.getElementById('inp-skip-content')?.checked ?? state.skipContentEval;
+  const maxEmails = parseInt(document.getElementById('inp-max-emails')?.value) || state.maxEmails;
   const htmlFile = document.getElementById('inp-html-file')?.files?.[0] ?? null;
   const csvFile = document.getElementById('inp-csv-file')?.files?.[0] ?? null;
 
@@ -761,12 +877,14 @@ function startCheck() {
   state.sender = sender;
   state.subject = subject;
   state.since = since;
+  state.skipContentEval = skipContentEval;
+  state.maxEmails = maxEmails;
   state.checkRunning = true;
   state.pipelineStep = 0;
   render();
 
   if (state.source === 'inbox') {
-    runInboxScan(sender, subject, since);
+    runInboxScan(sender, subject, since, skipContentEval, maxEmails);
   } else {
     runFileCheck(htmlFile, csvFile);
   }
@@ -782,7 +900,7 @@ function runPipelineAnimation(onDone) {
   tick(0);
 }
 
-async function runInboxScan(sender, subject, since) {
+async function runInboxScan(sender, subject, since, skipContentEval, maxEmails) {
   let step = 0;
   const adv = setInterval(() => {
     if (step < 3) { state.pipelineStep = step++; render(); }
@@ -792,7 +910,7 @@ async function runInboxScan(sender, subject, since) {
     const resp = await fetch('/api/scan-inbox', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ sender, subject, since }),
+      body: JSON.stringify({ sender, subject, since, skipContentEval, maxEmails }),
     });
     clearInterval(adv);
     state.pipelineStep = 3;
@@ -810,7 +928,8 @@ async function runInboxScan(sender, subject, since) {
       state.pipelineStep = -1;
       state.view = 'detail';
       state.selectedRunId = newRun.id;
-      state.detailTab = 'assertions';
+      // Auto-open Locales tab when multiple emails detected
+      state.detailTab = newRun.hasMultiLocale ? 'locales' : 'assertions';
       render();
     });
   } catch (err) {
@@ -896,6 +1015,39 @@ async function runFileCheck(htmlFile, csvFile) {
   }
 }
 
+function buildLocaleMatrix(emails) {
+  if (!emails || emails.length < 2) return null;
+
+  // Collect all unique locales and keys across all emails
+  const locales = [];
+  const keySet = new Set();
+  const cells = {};
+  const emailMeta = {};
+
+  for (const email of emails) {
+    const locale = email.language?.detected || 'unknown';
+    if (!locales.includes(locale)) locales.push(locale);
+
+    emailMeta[locale] = { subject: email.subject || '', from: email.from || '' };
+    cells[locale] = {};
+
+    for (const e of (email.contentEval || [])) {
+      keySet.add(e.key);
+      cells[locale][e.key] = {
+        status: e.status,
+        actual: e.extracted || '',
+        expected: e.expected || '',
+        similarity: e.similarity ?? null,
+      };
+    }
+  }
+
+  // Stable key order: order of first occurrence across all emails
+  const keys = [...keySet];
+
+  return { locales, keys, cells, emailMeta };
+}
+
 function mapScanResultToRun(data, sourceLabel, sourceHtml) {
   const emails = data.emails || data.results || [];
   const first = emails[0] || {};
@@ -906,10 +1058,24 @@ function mapScanResultToRun(data, sourceLabel, sourceHtml) {
 
   // Skip-status assertions (push fields, preheader) are informational only
   const evalItems = (first.contentEval || []).filter(e => e.status !== 'skip');
-  const status = summary.overall === 'pass' ? 'passed' : 'failed';
+  const isRawMode = evalItems.length === 0;
+
+  // Overall status: fail if any email has a non-pass eval item
+  const anyFail = !isRawMode && emails.some(email =>
+    (email.contentEval || []).some(e => e.status !== 'skip' && e.status !== 'pass')
+  );
+  const status = isRawMode ? 'passed' : (anyFail ? 'failed' : 'passed');
   const sm = STATUS_META[status];
 
-  const assertions = evalItems.map(e => {
+  // In raw mode, synthesise informational assertions from extracted content
+  const rawAssertions = isRawMode ? Object.entries(first.extractedContent || {})
+    .filter(([, v]) => v)
+    .map(([key, val]) => decorateAssertion({
+      sectionId: key, expected: '', actual: String(val),
+      match: 'extracted', severity: 'warning', status: 'pass', note: 'No reference CSV — showing extracted value',
+    })) : [];
+
+  const assertions = isRawMode ? rawAssertions : evalItems.map(e => {
     const aStatus = e.status === 'pass' ? 'pass' : (e.status === 'missing' ? 'missing_section' : 'fail');
     const matchType = e.similarity != null ? `${Math.round(e.similarity * 100)}% sim` : 'normalized';
     return decorateAssertion({
@@ -923,6 +1089,7 @@ function mapScanResultToRun(data, sourceLabel, sourceHtml) {
     });
   });
 
+
   const linkViolations = (first.linkResults || []).filter(l => !l.ok).map(l =>
     decorateViolation({
       ruleId: 'LINK' + (l.status || 'ERR'),
@@ -932,23 +1099,34 @@ function mapScanResultToRun(data, sourceLabel, sourceHtml) {
     })
   );
 
+  const localeMatrix = buildLocaleMatrix(emails);
+  const hasMultiLocale = !!localeMatrix;
+
+  const totalEmailCount = emails.length;
+  const localeLabel = hasMultiLocale
+    ? `${totalEmailCount} locales · ${localeMatrix.locales.join(', ')}`
+    : (locale ? `locale: ${locale}` : '—');
+
   const id = 'live-' + Date.now();
   return {
     id, shortId: id.slice(-8), status,
     statusLabel: sm.label, statusBg: sm.bg, statusFg: sm.fg,
     createdAt: fmtDate(), durationLabel: '—',
     sender: first.from || sourceLabel || '(local file)',
-    subject: first.subject || first.filename || '(email check)',
+    subject: hasMultiLocale
+      ? `${totalEmailCount} emails · ${first.from || sourceLabel || 'inbox'}`
+      : (first.subject || first.filename || '(email check)'),
     csvPath: data.summary?.referenceLocales?.join(', ') || 'default CSV',
-    csvSha: locale ? `locale: ${locale}` : '—',
+    csvSha: localeLabel,
     assertTotal: evalItems.length, assertPassed,
     errCount: assertions.filter(a => a.status === 'fail').length,
     warnCount: linkViolations.filter(v => v.severity === 'warning').length,
-    hasAnnotations: false, hasOrphan: false, isError: false, isNotError: true,
+    hasAnnotations: false, hasOrphan: false, isError: false, isNotError: true, isRawMode,
     assertSummary: `${assertPassed} / ${evalItems.length} passed`,
     violationSummary: `${linkViolations.filter(v=>v.severity==='error').length} errors, ${linkViolations.filter(v=>v.severity==='warning').length} warnings`,
     assertions, violations: linkViolations, sections: [],
     sourceHtml: sourceHtml || null,
+    localeMatrix, hasMultiLocale,
   };
 }
 

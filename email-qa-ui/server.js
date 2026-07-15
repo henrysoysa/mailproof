@@ -415,19 +415,34 @@ app.post('/api/scan-inbox', async (req, res) => {
   try {
     const scannerPath = path.join(__dirname, '..', 'email-qa-scanner-function', 'scan-inbox.js');
     const scannerDir = path.dirname(scannerPath);
-    
+
     // Check if scanner script exists
     if (!fs.existsSync(scannerPath)) {
       throw new Error('Scanner script not found at ' + scannerPath);
     }
 
-    console.log('🚀  Running IMAP scanner...');
-    
+    const { sender, subject, since, skipContentEval, maxEmails } = req.body || {};
+    console.log('🚀  Running IMAP scanner...', sender ? `(sender: ${sender})` : '');
+
+    // Calculate SCAN_WINDOW_HOURS from the `since` date if provided
+    let scanWindowHours = '48';
+    if (since) {
+      const sinceMs = Date.now() - new Date(since).getTime();
+      scanWindowHours = String(Math.ceil(sinceMs / (1000 * 60 * 60)));
+    }
+
     // Execute the scanner script. It writes reports to its own directory.
     // We'll use the latest JSON report generated.
-    const { stdout, stderr } = await execPromise(`node "${scannerPath}"`, { 
+    const { stdout, stderr } = await execPromise(`node "${scannerPath}"`, {
       cwd: scannerDir,
-      env: { ...process.env, SCAN_WINDOW_HOURS: '48', MAX_EMAILS: '10' }
+      env: {
+        ...process.env,
+        SCAN_WINDOW_HOURS: scanWindowHours,
+        MAX_EMAILS: String(maxEmails && maxEmails > 0 ? maxEmails : 10),
+        ...(sender && { SENDER_FILTER: sender }),
+        ...(subject && { SUBJECT_FILTER: subject }),
+        ...(skipContentEval && { SKIP_CONTENT_EVAL: 'true' }),
+      }
     });
 
     if (stderr && stderr.includes('Error')) {

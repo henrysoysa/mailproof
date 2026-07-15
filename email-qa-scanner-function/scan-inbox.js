@@ -37,6 +37,7 @@ const CONFIG = {
   similarityThreshold: parseFloat(process.env.SIMILARITY_THRESHOLD || "0.85"),
   linkCheckTimeout: parseInt(process.env.LINK_CHECK_TIMEOUT || "5000", 10),
   dryRun: process.env.DRY_RUN === "true",
+  skipContentEval: process.env.SKIP_CONTENT_EVAL === "true",
 };
 
 // ─── LANGUAGE DETECTION (simple heuristic) ──────────────────────────────────
@@ -815,13 +816,11 @@ async function main() {
         )
       );
 
-      // Evaluate content against reference
-      const contentEval = evaluateContent(
-        extracted,
-        reference,
-        locale,
-        CONFIG.similarityThreshold
-      );
+      // Evaluate content against reference (skip if no reference or flag set)
+      const refForLocale = reference[locale];
+      const contentEval = (CONFIG.skipContentEval || !refForLocale)
+        ? []
+        : evaluateContent(extracted, reference, locale, CONFIG.similarityThreshold);
 
       // Check links
       const linkResults = await checkLinks(extracted.all_links, CONFIG.linkCheckTimeout);
