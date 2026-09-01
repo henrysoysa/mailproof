@@ -1,1011 +1,816 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Email QA Tool</title>
-  <style>
-    /* ── Design tokens ─────────────────────────────────────── */
-    :root {
-      --primary:        #4f46e5;
-      --primary-hover:  #4338ca;
-      --primary-light:  #eef2ff;
-      --success:        #059669;
-      --success-bg:     #d1fae5;
-      --danger:         #dc2626;
-      --danger-bg:      #fee2e2;
-      --warn:           #d97706;
-      --warn-bg:        #fef3c7;
-      --muted:          #6b7280;
-      --muted-bg:       #f3f4f6;
-      --bg:             #f1f5f9;
-      --surface:        #ffffff;
-      --border:         #e2e8f0;
-      --text:           #0f172a;
-      --text-2:         #475569;
-      --text-3:         #94a3b8;
-      --shadow-sm:      0 1px 2px rgba(0,0,0,.06);
-      --shadow:         0 1px 3px rgba(0,0,0,.08), 0 1px 2px rgba(0,0,0,.05);
-      --shadow-md:      0 4px 6px -1px rgba(0,0,0,.07), 0 2px 4px rgba(0,0,0,.04);
-      --radius:         10px;
-      --radius-sm:      6px;
-    }
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MailProof</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  body { margin: 0; font-family: 'IBM Plex Sans', sans-serif; background: #f5f4f1; -webkit-font-smoothing: antialiased; }
+  a { color: #4f5bd5; text-decoration: none; }
+  a:hover { color: #3a45b0; text-decoration: underline; }
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-thumb { background: rgba(0,0,0,.15); border-radius: 8px; }
 
-    /* ── Reset ─────────────────────────────────────────────── */
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      font-size: 14px;
-      line-height: 1.5;
-      min-height: 100vh;
-    }
-    a { color: var(--primary); text-decoration: none; }
-    a:hover { text-decoration: underline; }
-    code { font-family: 'SF Mono', 'Cascadia Code', 'Fira Code', monospace; font-size: 12px; }
+  .mp-navbtn { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; border: none; background: none; cursor: pointer; font: 500 13px 'IBM Plex Sans', sans-serif; padding: 9px 12px; border-radius: 7px; }
+  .mp-tabbtn { border: none; background: none; cursor: pointer; font: 600 12.5px 'IBM Plex Sans', sans-serif; padding: 10px 4px; }
+  .mp-input { font: 500 13px 'IBM Plex Sans', sans-serif; padding: 9px 11px; border-radius: 7px; border: 1px solid rgba(24,25,32,.14); background: #fff; width: 100%; color: #181920; }
+  .mp-input::placeholder { color: rgba(24,25,32,.35); }
+  .mp-input[readonly] { background: #faf9f7; color: rgba(24,25,32,.55); cursor: default; }
+  .mp-btn-primary { border: none; cursor: pointer; font: 600 13px 'IBM Plex Sans', sans-serif; padding: 10px 18px; border-radius: 7px; background: #4f5bd5; color: #fff; }
+  .mp-btn-primary:disabled { opacity: .6; cursor: default; }
+  .mp-btn-ghost { border: 1px solid rgba(24,25,32,.14); cursor: pointer; font: 600 13px 'IBM Plex Sans', sans-serif; padding: 9px 16px; border-radius: 7px; background: #fff; color: #181920; }
+  @keyframes mp-spin { to { transform: rotate(360deg); } }
+  .mp-spin { animation: mp-spin .8s linear infinite; }
 
-    /* ── Header ────────────────────────────────────────────── */
-    .header {
-      background: var(--primary);
-      color: #fff;
-      padding: 0 32px;
-      height: 60px;
-      display: flex;
-      align-items: center;
-      gap: 14px;
-      box-shadow: var(--shadow-md);
-      position: sticky;
-      top: 0;
-      z-index: 50;
-    }
-    .header-logo { font-size: 22px; }
-    .header-title { font-size: 17px; font-weight: 700; letter-spacing: -0.3px; }
-    .header-sub   { font-size: 12px; opacity: .72; margin-top: 1px; }
+  .layout { display: flex; min-height: 100vh; width: 100%; }
+  .sidebar { width: 224px; flex: none; background: #14151a; color: #f2f1ee; display: flex; flex-direction: column; padding: 20px 14px; position: sticky; top: 0; height: 100vh; }
+  .main { flex: 1; min-width: 0; padding: 32px 40px 60px; }
 
-    /* ── Layout ─────────────────────────────────────────────── */
-    .main { max-width: 1100px; margin: 0 auto; padding: 28px 20px 60px; }
+  .nav-active { background: rgba(255,255,255,.1) !important; color: #fff !important; }
+  .nav-idle { color: rgba(242,241,238,.65) !important; }
 
-    /* ── Card ───────────────────────────────────────────────── */
-    .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 22px 24px;
-      box-shadow: var(--shadow);
-      margin-bottom: 18px;
-    }
-    .card-title {
-      font-size: 13px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: .06em;
-      color: var(--text-2);
-      margin-bottom: 18px;
-      display: flex;
-      align-items: center;
-      gap: 7px;
-    }
+  .runs-table { background: #fff; border: 1px solid rgba(20,21,26,.08); border-radius: 10px; overflow: hidden; }
+  .runs-header { display: grid; grid-template-columns: 96px 1.6fr 1fr 1fr 90px; padding: 11px 18px; font: 600 11px 'IBM Plex Sans', sans-serif; color: rgba(20,21,26,.45); text-transform: uppercase; letter-spacing: .04em; border-bottom: 1px solid rgba(20,21,26,.06); }
+  .runs-row { display: grid; grid-template-columns: 96px 1.6fr 1fr 1fr 90px; align-items: center; padding: 14px 18px; border-bottom: 1px solid rgba(20,21,26,.06); cursor: pointer; transition: background .1s; }
+  .runs-row:last-child { border-bottom: none; }
+  .runs-row:hover { background: #faf9f7; }
 
-    /* ── Drop zones ─────────────────────────────────────────── */
-    .upload-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-    @media (max-width: 600px) { .upload-row { grid-template-columns: 1fr; } }
+  .pill { display: inline-flex; align-items: center; gap: 6px; font: 600 11px 'IBM Plex Sans', sans-serif; padding: 4px 9px; border-radius: 999px; }
+  .pill-dot { width: 6px; height: 6px; border-radius: 3px; background: currentColor; }
+  .pill-sm { display: inline-flex; align-items: center; gap: 5px; font: 600 11px 'IBM Plex Sans', sans-serif; padding: 3px 9px; border-radius: 999px; }
+  .pill-sm-dot { width: 5px; height: 5px; border-radius: 3px; background: currentColor; }
 
-    .dz-label { font-size: 13px; font-weight: 600; color: var(--text-2); margin-bottom: 8px; }
-    .dz-hint  { font-size: 11px; color: var(--text-3); margin-top: 2px; }
+  .meta-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 22px; }
+  .meta-card { background: #fff; border: 1px solid rgba(20,21,26,.08); border-radius: 9px; padding: 13px 15px; }
+  .meta-label { font: 600 10.5px 'IBM Plex Sans', sans-serif; color: rgba(20,21,26,.4); text-transform: uppercase; letter-spacing: .04em; margin-bottom: 5px; }
+  .meta-value { font: 600 12.5px 'IBM Plex Mono', monospace; color: #181920; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-    .drop-zone {
-      border: 2px dashed var(--border);
-      border-radius: var(--radius-sm);
-      padding: 28px 16px;
-      text-align: center;
-      cursor: pointer;
-      position: relative;
-      transition: border-color .18s, background .18s;
-      min-height: 130px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-    }
-    .drop-zone input[type="file"] {
-      position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%;
-    }
-    .drop-zone:hover, .drop-zone.drag-over { border-color: var(--primary); background: var(--primary-light); }
-    .drop-zone.has-file { border-style: solid; border-color: var(--success); background: #f0fdf4; }
-    .dz-icon { font-size: 28px; }
-    .dz-main { font-size: 13px; font-weight: 600; color: var(--text); }
-    .dz-sub  { font-size: 11px; color: var(--text-3); }
-    .dz-filename {
-      font-size: 12px; font-weight: 600; color: var(--success);
-      display: none; align-items: center; gap: 5px; flex-wrap: wrap; justify-content: center;
-    }
-    .dz-filename.show { display: flex; }
-    .dz-clear {
-      background: none; border: none; color: var(--danger); cursor: pointer;
-      font-size: 13px; padding: 2px 6px; border-radius: 4px; line-height: 1;
-    }
-    .dz-clear:hover { background: var(--danger-bg); }
+  .tabs-bar { display: flex; gap: 22px; border-bottom: 1px solid rgba(20,21,26,.1); margin-bottom: 20px; }
+  .tab-active { color: #181920; border-bottom: 2px solid #4f5bd5; }
+  .tab-idle { color: rgba(20,21,26,.45); border-bottom: 2px solid transparent; }
 
-    /* ── Options ────────────────────────────────────────────── */
-    .opts-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
-    @media (max-width: 700px) { .opts-grid { grid-template-columns: 1fr 1fr; } }
-    @media (max-width: 480px) { .opts-grid { grid-template-columns: 1fr; } }
+  .assertion-card { background: #fff; border: 1px solid rgba(20,21,26,.08); border-radius: 9px; padding: 14px 16px; }
+  .diff-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .diff-box { border-radius: 6px; padding: 9px 11px; }
+  .diff-label { font: 600 10px 'IBM Plex Sans', sans-serif; text-transform: uppercase; letter-spacing: .03em; margin-bottom: 4px; }
+  .diff-text { font: 500 12.5px 'IBM Plex Mono', monospace; color: #181920; }
 
-    .field-label { font-size: 12px; font-weight: 600; color: var(--text-2); display: block; margin-bottom: 5px; }
-    .field-hint  { font-size: 11px; color: var(--text-3); margin-top: 4px; }
+  .violation-card { background: #fff; border: 1px solid rgba(20,21,26,.08); border-radius: 9px; padding: 14px 16px; }
 
-    input[type="text"], input[type="number"], select {
-      width: 100%; padding: 8px 11px;
-      border: 1px solid var(--border); border-radius: var(--radius-sm);
-      font-size: 13px; color: var(--text); background: var(--surface);
-      transition: border-color .15s, box-shadow .15s;
-    }
-    input:focus, select:focus {
-      outline: none; border-color: var(--primary);
-      box-shadow: 0 0 0 3px rgba(79,70,229,.12);
-    }
+  .sections-table { background: #fff; border: 1px solid rgba(20,21,26,.08); border-radius: 10px; overflow: hidden; }
+  .sections-header { display: grid; grid-template-columns: 1.4fr 90px 110px 130px; padding: 11px 18px; font: 600 11px 'IBM Plex Sans', sans-serif; color: rgba(20,21,26,.45); text-transform: uppercase; letter-spacing: .04em; border-bottom: 1px solid rgba(20,21,26,.06); }
+  .sections-row { display: grid; grid-template-columns: 1.4fr 90px 110px 130px; align-items: center; padding: 11px 18px; border-bottom: 1px solid rgba(20,21,26,.06); }
+  .sections-row:last-child { border-bottom: none; }
 
-    .check-row { display: flex; align-items: center; gap: 8px; cursor: pointer; margin-top: 14px; }
-    .check-row input[type="checkbox"] { width: 15px; height: 15px; cursor: pointer; accent-color: var(--primary); }
-    .check-row span { font-size: 13px; color: var(--text-2); }
+  .badge { font: 600 10px 'IBM Plex Sans', sans-serif; border: 1px solid rgba(20,21,26,.15); border-radius: 5px; padding: 2px 6px; color: rgba(20,21,26,.4); }
+  .sev-badge { font: 600 10px 'IBM Plex Sans', sans-serif; padding: 2px 7px; border-radius: 5px; }
+  .match-pill { font: 600 10.5px 'IBM Plex Sans', sans-serif; padding: 3px 8px; border-radius: 999px; }
+  .rule-badge { font: 700 11.5px 'IBM Plex Mono', monospace; padding: 3px 8px; border-radius: 5px; }
 
-    /* ── Actions row ────────────────────────────────────────── */
-    .actions { display: flex; align-items: center; gap: 12px; margin-bottom: 24px; flex-wrap: wrap; }
+  .pipeline-item { display: flex; align-items: center; gap: 9px; font: 500 12.5px 'IBM Plex Sans', sans-serif; }
+  .pipeline-icon { width: 16px; height: 16px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font: 700 10px 'IBM Plex Sans', sans-serif; flex: none; }
 
-    .btn-primary {
-      background: var(--primary); color: #fff; border: none;
-      padding: 10px 24px; border-radius: var(--radius-sm);
-      font-size: 14px; font-weight: 600; cursor: pointer;
-      display: inline-flex; align-items: center; gap: 8px;
-      transition: background .15s, transform .12s, box-shadow .12s;
-    }
-    .btn-primary:hover:not(:disabled) {
-      background: var(--primary-hover);
-      transform: translateY(-1px); box-shadow: var(--shadow-md);
-    }
-    .btn-primary:disabled { opacity: .55; cursor: not-allowed; transform: none; }
-
-    .btn-outline {
-      background: transparent; color: var(--primary);
-      border: 1.5px solid var(--primary);
-      padding: 9px 18px; border-radius: var(--radius-sm);
-      font-size: 13px; font-weight: 600; cursor: pointer;
-      transition: background .15s;
-      display: inline-flex; align-items: center; gap: 6px;
-    }
-    .btn-outline:hover { background: var(--primary-light); }
-
-    /* ── Spinner ────────────────────────────────────────────── */
-    .spinner {
-      width: 16px; height: 16px;
-      border: 2px solid rgba(255,255,255,.35);
-      border-top-color: #fff;
-      border-radius: 50%;
-      animation: spin .7s linear infinite;
-      flex-shrink: 0;
-    }
-    @keyframes spin { to { transform: rotate(360deg); } }
-
-    /* ── Badge ──────────────────────────────────────────────── */
-    .badge {
-      display: inline-flex; align-items: center; gap: 3px;
-      padding: 2px 8px; border-radius: 999px;
-      font-size: 11px; font-weight: 700; white-space: nowrap;
-    }
-    .badge-pass    { background: var(--success-bg); color: var(--success); }
-    .badge-fail    { background: var(--danger-bg);  color: var(--danger);  }
-    .badge-missing { background: var(--warn-bg);    color: var(--warn);    }
-    .badge-skip    { background: var(--muted-bg);   color: var(--muted);   }
-    .badge-lang    { background: #ede9fe;            color: #5b21b6;        }
-    .badge-info    { background: #dbeafe;            color: #1d4ed8;        }
-
-    /* ── Summary stats ──────────────────────────────────────── */
-    .summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 14px; }
-    .stat {
-      background: var(--bg); border-radius: var(--radius-sm);
-      padding: 16px; text-align: center;
-    }
-    .stat-value { font-size: 30px; font-weight: 800; line-height: 1; }
-    .stat-label { font-size: 11px; color: var(--text-3); margin-top: 5px; font-weight: 500; text-transform: uppercase; letter-spacing: .04em; }
-
-    /* ── Result accordion ───────────────────────────────────── */
-    .result-list { display: flex; flex-direction: column; gap: 14px; }
-
-    .result-card {
-      border: 1px solid var(--border); border-radius: var(--radius);
-      overflow: hidden; background: var(--surface); box-shadow: var(--shadow);
-    }
-    .result-card.pass { border-left: 4px solid var(--success); }
-    .result-card.fail { border-left: 4px solid var(--danger);  }
-
-    .result-header {
-      padding: 14px 18px;
-      display: flex; align-items: center; justify-content: space-between; gap: 12px;
-      cursor: pointer; user-select: none;
-      transition: background .12s;
-    }
-    .result-header:hover { background: #fafafa; }
-    .result-header-left  { display: flex; align-items: center; gap: 12px; min-width: 0; }
-    .result-header-right { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
-    .result-icon { font-size: 18px; flex-shrink: 0; }
-    .result-name { font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 300px; }
-    .result-subj { font-size: 11px; color: var(--text-3); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 300px; }
-    .result-counts { font-size: 11px; color: var(--text-3); }
-    .chevron { font-size: 12px; color: var(--text-3); transition: transform .2s; }
-    .result-card.open .chevron { transform: rotate(180deg); }
-
-    .result-body { display: none; border-top: 1px solid var(--border); }
-    .result-card.open .result-body { display: block; }
-
-    /* ── Tabs ───────────────────────────────────────────────── */
-    .tab-bar {
-      display: flex; gap: 2px; border-bottom: 1px solid var(--border);
-      padding: 0 18px; background: #fafafa;
-    }
-    .tab {
-      padding: 10px 14px; font-size: 12px; font-weight: 600;
-      color: var(--text-3); cursor: pointer; border-bottom: 2px solid transparent;
-      margin-bottom: -1px; transition: color .12s, border-color .12s; white-space: nowrap;
-    }
-    .tab:hover { color: var(--text-2); }
-    .tab.active { color: var(--primary); border-bottom-color: var(--primary); }
-
-    .tab-panel { display: none; padding: 18px; }
-    .tab-panel.active { display: block; }
-
-    /* ── QA table ───────────────────────────────────────────── */
-    .qa-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    .qa-table th {
-      text-align: left; padding: 7px 12px;
-      background: var(--bg); font-size: 11px; font-weight: 700;
-      color: var(--text-3); text-transform: uppercase; letter-spacing: .05em;
-    }
-    .qa-table td { padding: 9px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
-    .qa-table tbody tr:last-child td { border-bottom: none; }
-    .qa-table tbody tr:hover td { background: #f8fafc; }
-    .qa-table .diff-row td { background: var(--bg) !important; padding: 8px 12px 12px; }
-
-    /* ── Similarity bar ─────────────────────────────────────── */
-    .sim-wrap { display: flex; align-items: center; gap: 8px; }
-    .sim-track { flex: 1; height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; min-width: 60px; }
-    .sim-fill  { height: 100%; border-radius: 3px; transition: width .5s; }
-    .sim-fill.high   { background: var(--success); }
-    .sim-fill.medium { background: var(--warn); }
-    .sim-fill.low    { background: var(--danger); }
-    .sim-label { font-size: 11px; font-weight: 600; width: 34px; text-align: right; flex-shrink: 0; }
-
-    /* ── Diff boxes ─────────────────────────────────────────── */
-    .diff-group { display: flex; flex-direction: column; gap: 6px; }
-    .diff-block { border-radius: var(--radius-sm); padding: 8px 10px; font-size: 12px; line-height: 1.6; }
-    .diff-block .diff-kw { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; display: block; margin-bottom: 3px; }
-    .diff-expected { background: #f0fdf4; color: #166534; }
-    .diff-expected .diff-kw { color: var(--success); }
-    .diff-got { background: #fef2f2; color: #991b1b; }
-    .diff-got .diff-kw { color: var(--danger); }
-
-    /* ── Extracted content table ────────────────────────────── */
-    .extract-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    .extract-table td { padding: 9px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
-    .extract-table tr:last-child td { border-bottom: none; }
-    .extract-table .field-key { width: 170px; font-size: 11px; font-weight: 700; color: var(--text-3); text-transform: uppercase; letter-spacing: .04em; white-space: nowrap; }
-    .extract-table .field-val { font-size: 13px; color: var(--text); word-break: break-word; }
-
-    /* ── Links table ────────────────────────────────────────── */
-    .link-ok   { color: var(--success); font-weight: 700; }
-    .link-fail { color: var(--danger);  font-weight: 700; }
-    .link-url  { font-size: 12px; color: var(--primary); word-break: break-all; }
-    .link-url:hover { text-decoration: underline; }
-
-    /* ── Empty / Loading states ─────────────────────────────── */
-    .empty-state {
-      text-align: center; padding: 64px 20px; color: var(--text-3);
-    }
-    .empty-state-icon { font-size: 48px; margin-bottom: 14px; }
-    .empty-state h3 { font-size: 17px; font-weight: 700; color: var(--text-2); margin-bottom: 8px; }
-    .empty-state p  { font-size: 13px; max-width: 380px; margin: 0 auto; }
-
-    .loading-state {
-      text-align: center; padding: 56px 20px;
-    }
-    .loading-spinner-lg {
-      width: 36px; height: 36px;
-      border: 3px solid var(--border); border-top-color: var(--primary);
-      border-radius: 50%; animation: spin .8s linear infinite;
-      margin: 0 auto 18px;
-    }
-    .loading-state p { font-size: 14px; color: var(--text-2); }
-    .loading-state small { font-size: 12px; color: var(--text-3); display: block; margin-top: 6px; }
-
-    /* ── Toast ──────────────────────────────────────────────── */
-    .toast {
-      position: fixed; bottom: 22px; right: 22px;
-      padding: 11px 18px; border-radius: var(--radius-sm);
-      font-size: 13px; font-weight: 600; color: #fff;
-      box-shadow: var(--shadow-md);
-      transform: translateY(80px); opacity: 0;
-      transition: transform .25s, opacity .25s;
-      z-index: 200; max-width: 340px;
-    }
-    .toast.show { transform: translateY(0); opacity: 1; }
-    .toast.success { background: var(--success); }
-    .toast.error   { background: var(--danger);  }
-
-    /* ── Util ───────────────────────────────────────────────── */
-    .hidden { display: none !important; }
-    .mt-4 { margin-top: 16px; }
-    .locale-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
-    .no-ref-notice {
-      background: var(--warn-bg); border: 1px solid #fde68a; border-radius: var(--radius-sm);
-      padding: 10px 14px; font-size: 12px; color: #92400e; margin-top: 6px;
-    }
-  </style>
+  .stat-card { background: #fff; border: 1px solid rgba(20,21,26,.08); border-radius: 9px; padding: 12px 18px; }
+  .stat-num { font: 700 18px 'IBM Plex Sans', sans-serif; color: #181920; }
+  .stat-label { font: 500 11.5px 'IBM Plex Sans', sans-serif; color: rgba(20,21,26,.5); }
+</style>
 </head>
 <body>
-
-<!-- ═══════════════════════════════════════════════════════════ HEADER -->
-<header class="header">
-  <span class="header-logo">🔍</span>
-  <div>
-    <div class="header-title">Email QA Tool</div>
-    <div class="header-sub">Upload email templates + translations CSV to run automated QA checks</div>
-  </div>
-</header>
-
-<!-- ═══════════════════════════════════════════════════════════ MAIN -->
-<main class="main">
-
-  <!-- ── Upload ── -->
-  <div class="card">
-    <div class="card-title">📁 Upload Files</div>
-    <div class="upload-row">
-
-      <!-- HTML upload -->
-      <div>
-        <div class="dz-label">Email HTML Template(s)</div>
-        <div class="drop-zone" id="dzHtml">
-          <input type="file" id="inputHtml" accept=".html,.htm" multiple />
-          <div class="dz-icon">📧</div>
-          <div class="dz-main">Drop HTML file(s) here</div>
-          <div class="dz-sub">or click to browse · .html .htm · supports multiple files</div>
-          <div class="dz-filename" id="htmlLabel"></div>
-        </div>
-        <div class="dz-hint">Upload one file per locale, or a single template to auto-detect.</div>
-      </div>
-
-      <!-- CSV upload -->
-      <div>
-        <div class="dz-label">Reference Translations CSV</div>
-        <div class="drop-zone" id="dzCsv">
-          <input type="file" id="inputCsv" accept=".csv" />
-          <div class="dz-icon">📋</div>
-          <div class="dz-main">Drop CSV file here</div>
-          <div class="dz-sub" id="csvSub">or click to browse · content_key, lang, expected_text</div>
-          <div class="dz-filename" id="csvLabel"></div>
-        </div>
-        <div class="dz-hint" id="csvHint">
-          Columns required: <code>content_key</code>, <code>lang</code>, <code>expected_text</code>
-        </div>
-      </div>
-
+<div class="layout">
+  <div class="sidebar">
+    <div style="display:flex;align-items:center;gap:9px;padding:4px 10px 22px">
+      <div style="width:22px;height:22px;border-radius:6px;background:#4f5bd5;flex:none"></div>
+      <div style="font:700 15px 'IBM Plex Sans',sans-serif;letter-spacing:-.01em">MailProof</div>
+    </div>
+    <button class="mp-navbtn nav-idle" id="nav-runs" onclick="go('runs')">
+      <span style="width:6px;height:6px;border-radius:2px;background:currentColor;opacity:.6"></span>Runs
+    </button>
+    <button class="mp-navbtn nav-idle" id="nav-newcheck" onclick="go('new-check')">
+      <span style="width:6px;height:6px;border-radius:2px;background:currentColor;opacity:.6"></span>New check
+    </button>
+    <button class="mp-navbtn nav-idle" id="nav-sections" onclick="go('sections')">
+      <span style="width:6px;height:6px;border-radius:2px;background:currentColor;opacity:.6"></span>Sections
+    </button>
+    <div style="flex:1"></div>
+    <div style="padding:10px;border-radius:8px;background:rgba(255,255,255,.05);font:500 11px/1.5 'IBM Plex Mono',monospace;color:rgba(242,241,238,.5)">
+      local-first · sqlite<br>no cloud, no accounts
     </div>
   </div>
+  <div class="main" id="main"></div>
+</div>
 
-  <!-- ── Options ── -->
-  <div class="card">
-    <div class="card-title">⚙️ Options</div>
-    <div class="opts-grid">
-      <div>
-        <label class="field-label" for="subjectLine">Subject Line <span style="font-weight:400;color:var(--text-3)">(optional)</span></label>
-        <input type="text" id="subjectLine" placeholder="e.g. One ride, all the matches ⚽" />
-        <div class="field-hint">Helps pick the right locale when multiple locales share the same language.</div>
-      </div>
-      <div>
-        <label class="field-label" for="threshold">Similarity Threshold</label>
-        <input type="number" id="threshold" value="0.85" min="0" max="1" step="0.05" />
-        <div class="field-hint">Content passes if similarity ≥ this value. Default 0.85 (85%).</div>
-      </div>
-      <div>
-        <label class="field-label" for="localeOverride">Force Locale <span style="font-weight:400;color:var(--text-3)">(optional)</span></label>
-        <input type="text" id="localeOverride" placeholder="e.g. fr_CA, es_US, en_US" />
-        <div class="field-hint">Override auto-detected locale. Useful when detection is uncertain.</div>
-      </div>
-    </div>
-    <label class="check-row" for="skipLinks">
-      <input type="checkbox" id="skipLinks" />
-      <span>Skip link checking (skips HTTP requests — faster run, no link validation)</span>
-    </label>
-  </div>
-
-  <!-- ── Actions ── -->
-  <div class="actions">
-    <button class="btn-primary" id="runBtn" onclick="runQA()">
-      <span id="runIcon">▶</span>
-      <span id="runText">Run QA on Uploaded</span>
-    </button>
-    
-    <button class="btn-outline" id="scanBtn" onclick="scanInbox()">
-      <span>📥</span>
-      <span id="scanText">Fetch & Scan Gmail</span>
-    </button>
-
-    <button class="btn-outline hidden" id="downloadBtn" onclick="downloadReport()">
-      ⬇ Download JSON Report
-    </button>
-    <span id="statusText" style="font-size:12px; color:var(--text-3);"></span>
-  </div>
-
-  <!-- ── Results ── -->
-  <div id="resultsSection">
-    <div class="card empty-state" id="emptyState">
-      <div class="empty-state-icon">📊</div>
-      <h3>No results yet</h3>
-      <p>Upload an email HTML template and (optionally) a reference translations CSV.</p>
-      <p style="margin-top:10px; font-size:12px;">Don't have a file? Click <strong>Fetch & Scan Gmail</strong> to pull latest tests from your inbox.</p>
-    </div>
-  </div>
-
-</main>
-
-<!-- ═══════════════════════════════════════════════════════════ TOAST -->
-<div class="toast" id="toast"></div>
-
-
-<!-- ═══════════════════════════════════════════════════════════ SCRIPT -->
 <script>
-  'use strict';
+// ─── CONSTANTS ─────────────────────────────────────────────────────────────
 
-  // ── State ───────────────────────────────────────────────────────────────────
-  let htmlFiles = [];
-  let csvFile   = null;
-  let lastReport = null;
+const STATUS_META = {
+  failed:      { label: 'Failed', bg: '#fdeceb', fg: '#c23b31' },
+  passed:      { label: 'Passed', bg: '#eafaf3', fg: '#12876a' },
+  passed_warn: { label: 'Passed', bg: '#eafaf3', fg: '#12876a' },
+  error:       { label: 'Error',  bg: '#f1eeff', fg: '#5b4bd6' },
+};
+const SEV_META = {
+  error:   { bg: '#fdeceb', fg: '#c23b31' },
+  warning: { bg: '#fdf3e4', fg: '#a8710a' },
+};
+const A_STATUS_META = {
+  pass:            { label: 'Pass',    bg: '#eafaf3', fg: '#12876a' },
+  fail:            { label: 'Fail',    bg: '#fdeceb', fg: '#c23b31' },
+  missing_section: { label: 'Missing', bg: '#fdf3e4', fg: '#a8710a' },
+};
+const MATCH_META = {
+  mapped:  { label: 'Mapped',  bg: '#eafaf3', fg: '#12876a' },
+  orphan:  { label: 'Orphan',  bg: '#fdf3e4', fg: '#a8710a' },
+  missing: { label: 'Missing', bg: '#fdeceb', fg: '#c23b31' },
+};
+const PIPELINE_LABELS = ['Ingest CSV','Fetch message','Parse & map sections','Verify content','Lint HTML','Render screenshots','Store run'];
 
-  // ── Drop-zone setup ─────────────────────────────────────────────────────────
-  function setupDropZone(dzId, inputId, labelId, type) {
-    const dz    = document.getElementById(dzId);
-    const input = document.getElementById(inputId);
-    const label = document.getElementById(labelId);
+function decorateAssertion(a) {
+  const sm = A_STATUS_META[a.status] || A_STATUS_META.fail;
+  const sev = SEV_META[a.severity] || SEV_META.error;
+  const isFail = a.status === 'fail';
+  return {
+    ...a,
+    statusLabel: sm.label, statusBg: sm.bg, statusFg: sm.fg,
+    sevBg: sev.bg, sevFg: sev.fg,
+    showDiff: a.status !== 'missing_section',
+    showMissing: a.status === 'missing_section',
+    actualBg: isFail ? '#fdeceb' : '#eafaf3',
+    actualBorder: isFail ? '1px solid rgba(209,69,61,.2)' : '1px solid rgba(18,135,106,.2)',
+    actualLabelColor: isFail ? '#a1382f' : '#0d6b53',
+    actualLabel: isFail ? 'Actual' : 'Actual (match)',
+  };
+}
+function decorateViolation(v) {
+  const sev = SEV_META[v.severity] || SEV_META.error;
+  return { ...v, sevBg: sev.bg, sevFg: sev.fg };
+}
+function decorateSection(s) {
+  const mm = MATCH_META[s.csvStatus] || MATCH_META.missing;
+  return { ...s, matchLabel: mm.label, matchBg: mm.bg, matchFg: mm.fg, attr: s.attr || '—' };
+}
 
-    // Drag events
-    dz.addEventListener('dragover',  e => { e.preventDefault(); dz.classList.add('drag-over'); });
-    dz.addEventListener('dragleave', ()  => dz.classList.remove('drag-over'));
-    dz.addEventListener('drop', e => {
-      e.preventDefault();
-      dz.classList.remove('drag-over');
-      const dropped = Array.from(e.dataTransfer.files).filter(
-        f => type === 'html' ? /\.html?$/i.test(f.name) : /\.csv$/i.test(f.name)
-      );
-      if (dropped.length) applyFiles(dropped, type, dz, label);
-    });
+const SEED_RUNS = [
+  {
+    id: '8f2c1a90', shortId: '8f2c1a90', status: 'failed',
+    createdAt: 'Jul 10, 2026 · 14:32', durationLabel: '4.2s',
+    sender: 'noreply@brightpath-travel.com', subject: 'Summer Sale — Europe from €9.99',
+    subjectFilter: 'Summer Sale', sinceFilter: '2026-07-01',
+    csvPath: 'briefs/summer-sale.csv', csvSha: 'a91f4e2c…',
+    assertTotal: 8, assertPassed: 5, errCount: 3, warnCount: 2,
+    hasAnnotations: true, hasOrphan: true,
+    assertions: [
+      { sectionId: 'hero_headline', expected: 'Travel Europe from €9.99', actual: 'Travel Europe from $9.99', match: 'normalized', severity: 'error', status: 'fail' },
+      { sectionId: 'hero_subhead', expected: 'Book by 31 July', actual: 'Book by 31 July', match: 'contains', severity: 'error', status: 'pass' },
+      { sectionId: 'hero_cta_url', expected: 'https://example.com/book', actual: 'https://example.com/book?utm_source=email', match: 'url', severity: 'error', status: 'pass', note: 'UTM params ignored per config' },
+      { sectionId: 'hero_image_alt', expected: 'A coach at sunset', actual: '(empty)', match: 'normalized', severity: 'warning', status: 'fail' },
+      { sectionId: 'footer_legal', expected: '^&copy; \\d{4} Example GmbH', actual: '© 2026 BrightPath Travel GmbH', match: 'regex', severity: 'error', status: 'pass', note: 'Pattern generalized to match brand name' },
+      { sectionId: 'secondary_cta_label', expected: 'Explore destinations', actual: 'Explore destinations', match: 'normalized', severity: 'error', status: 'pass' },
+      { sectionId: 'promo_code', expected: 'SUMMER25', actual: 'SUMMER2025', match: 'exact', severity: 'error', status: 'fail' },
+      { sectionId: 'unsubscribe_link', expected: null, actual: null, match: 'html', severity: 'error', status: 'missing_section' },
+    ].map(decorateAssertion),
+    violations: [
+      { ruleId: 'EMAIL001', severity: 'error', message: 'Unrendered template token left in output.', snippet: '{{ first_name }}, don’t miss out — offer ends soon' },
+      { ruleId: 'EMAIL011', severity: 'error', message: 'Secondary CTA has an empty href — “See all deals” links nowhere.', snippet: '<a href="#">See all deals</a>' },
+      { ruleId: 'EMAIL004', severity: 'warning', message: 'Hero <img> is missing an alt attribute.', snippet: '<img src="hero.png" alt="">' },
+      { ruleId: 'EMAIL007', severity: 'warning', message: 'CTA wrapper uses display:flex, unsupported in Outlook desktop.', snippet: '.cta-wrap { display: flex; }' },
+      { ruleId: 'EMAIL009', severity: 'warning', message: 'Unencoded "&" found in tracking URL query string.', snippet: '?utm_source=email&utm_medium=hero' },
+    ].map(decorateViolation),
+    sections: [
+      { id: 'hero_headline', kind: 'block', attr: null, csvStatus: 'mapped' },
+      { id: 'hero_subhead', kind: 'block', attr: null, csvStatus: 'mapped' },
+      { id: 'hero_cta_url', kind: 'attr', attr: 'href', csvStatus: 'mapped' },
+      { id: 'hero_image_alt', kind: 'attr', attr: 'alt', csvStatus: 'mapped' },
+      { id: 'footer_legal', kind: 'block', attr: null, csvStatus: 'mapped' },
+      { id: 'secondary_cta_label', kind: 'block', attr: null, csvStatus: 'mapped' },
+      { id: 'promo_code', kind: 'block', attr: null, csvStatus: 'mapped' },
+      { id: 'promo_terms', kind: 'block', attr: null, csvStatus: 'orphan' },
+    ].map(decorateSection),
+  },
+  {
+    id: '6b91de22', shortId: '6b91de22', status: 'passed',
+    createdAt: 'Jul 9, 2026 · 09:05', durationLabel: '3.1s',
+    sender: 'noreply@brightpath-travel.com', subject: 'Loyalty Points Reminder',
+    csvPath: 'briefs/loyalty-reminder.csv', csvSha: '2c81ab9…',
+    assertTotal: 5, assertPassed: 5, errCount: 0, warnCount: 1,
+    hasAnnotations: false, hasOrphan: false,
+    assertions: [
+      { sectionId: 'points_balance', expected: '{{points}} points expiring', actual: '2,450 points expiring', match: 'regex', severity: 'error', status: 'pass' },
+      { sectionId: 'expiry_date', expected: '31 Aug 2026', actual: '31 Aug 2026', match: 'normalized', severity: 'error', status: 'pass' },
+      { sectionId: 'cta_url', expected: 'https://example.com/account/points', actual: 'https://example.com/account/points', match: 'url', severity: 'error', status: 'pass' },
+      { sectionId: 'footer_legal', expected: '^&copy; \\d{4} Example GmbH', actual: '© 2026 BrightPath Travel GmbH', match: 'regex', severity: 'error', status: 'pass' },
+      { sectionId: 'unsubscribe_link', expected: null, actual: 'present', match: 'html', severity: 'warning', status: 'pass' },
+    ].map(decorateAssertion),
+    violations: [
+      { ruleId: 'EMAIL006', severity: 'warning', message: 'Some styling declared in <style> rather than inlined.', snippet: '<style>.pts{font-weight:700}</style>' },
+    ].map(decorateViolation),
+    sections: [
+      { id: 'points_balance', kind: 'block', attr: null, csvStatus: 'mapped' },
+      { id: 'expiry_date', kind: 'block', attr: null, csvStatus: 'mapped' },
+      { id: 'cta_url', kind: 'attr', attr: 'href', csvStatus: 'mapped' },
+      { id: 'footer_legal', kind: 'block', attr: null, csvStatus: 'mapped' },
+      { id: 'unsubscribe_link', kind: 'block', attr: null, csvStatus: 'mapped' },
+    ].map(decorateSection),
+  },
+  {
+    id: '4a77f0aa', shortId: '4a77f0aa', status: 'error',
+    createdAt: 'Jul 8, 2026 · 16:48', durationLabel: '—',
+    sender: 'noreply@brightpath-travel.com', subject: '(no message found)',
+    subjectFilter: 'Flash Sale', sinceFilter: '2026-07-01',
+    csvPath: 'briefs/flash-sale.csv', csvSha: '—',
+    assertTotal: 0, assertPassed: 0, errCount: 0, warnCount: 0,
+    isError: true,
+    errorMessage: 'No message matching the search filters was found in INBOX within the last 7 days. The IMAP search returned zero results — check the sender address and subject filter, or widen --since.',
+    assertions: [], violations: [], sections: [],
+  },
+  {
+    id: '2d10c9f1', shortId: '2d10c9f1', status: 'passed_warn',
+    createdAt: 'Jul 7, 2026 · 11:20', durationLabel: '5.0s',
+    sender: 'hello@brightpath-travel.com', subject: 'Welcome Series — Email 2',
+    csvPath: 'briefs/welcome-2.csv', csvSha: '9e02fca…',
+    assertTotal: 7, assertPassed: 7, errCount: 0, warnCount: 3,
+    hasAnnotations: false, hasOrphan: false,
+    assertions: [
+      { sectionId: 'intro_headline', expected: 'You’re in — here’s what’s next', actual: 'You’re in — here’s what’s next', match: 'normalized', severity: 'error', status: 'pass' },
+      { sectionId: 'step_1', expected: 'Complete your profile', actual: 'Complete your profile', match: 'contains', severity: 'error', status: 'pass' },
+      { sectionId: 'step_2', expected: 'Save your first trip', actual: 'Save your first trip', match: 'contains', severity: 'error', status: 'pass' },
+      { sectionId: 'cta_url', expected: 'https://example.com/onboarding', actual: 'https://example.com/onboarding', match: 'url', severity: 'error', status: 'pass' },
+      { sectionId: 'hero_image_alt', expected: 'Traveler checking phone at gate', actual: 'Traveler checking phone at gate', match: 'normalized', severity: 'warning', status: 'pass' },
+      { sectionId: 'footer_legal', expected: '^&copy; \\d{4} Example GmbH', actual: '© 2026 BrightPath Travel GmbH', match: 'regex', severity: 'error', status: 'pass' },
+      { sectionId: 'unsubscribe_link', expected: null, actual: 'present', match: 'html', severity: 'warning', status: 'pass' },
+    ].map(decorateAssertion),
+    violations: [
+      { ruleId: 'EMAIL005', severity: 'warning', message: 'Hero <img> has no explicit width attribute.', snippet: '<img src="onboarding.png">' },
+      { ruleId: 'EMAIL006', severity: 'warning', message: 'Some styling declared in <style> rather than inlined.', snippet: '<style>.step{padding:8px}</style>' },
+      { ruleId: 'EMAIL012', severity: 'warning', message: 'No text/plain alternative part found in the message.', snippet: null },
+    ].map(decorateViolation),
+    sections: [
+      { id: 'intro_headline', kind: 'block', attr: null, csvStatus: 'mapped' },
+      { id: 'step_1', kind: 'block', attr: null, csvStatus: 'mapped' },
+      { id: 'step_2', kind: 'block', attr: null, csvStatus: 'mapped' },
+      { id: 'cta_url', kind: 'attr', attr: 'href', csvStatus: 'mapped' },
+      { id: 'hero_image_alt', kind: 'attr', attr: 'alt', csvStatus: 'mapped' },
+      { id: 'footer_legal', kind: 'block', attr: null, csvStatus: 'mapped' },
+      { id: 'unsubscribe_link', kind: 'block', attr: null, csvStatus: 'mapped' },
+    ].map(decorateSection),
+  },
+  {
+    id: '19aa4470', shortId: '19aa4470', status: 'failed',
+    createdAt: 'Jul 3, 2026 · 08:15', durationLabel: '3.8s',
+    sender: 'noreply@brightpath-travel.com', subject: 'Flash Sale — 24 Hours Only',
+    csvPath: 'briefs/flash-sale.csv', csvSha: 'f710bc2…',
+    assertTotal: 6, assertPassed: 4, errCount: 2, warnCount: 0,
+    hasAnnotations: false, hasOrphan: false,
+    assertions: [
+      { sectionId: 'countdown_headline', expected: '24 hours only', actual: '48 hours only', match: 'exact', severity: 'error', status: 'fail' },
+      { sectionId: 'discount_pct', expected: '30% off', actual: '30% off', match: 'contains', severity: 'error', status: 'pass' },
+      { sectionId: 'cta_url', expected: 'https://example.com/flash', actual: 'https://example.com/flash', match: 'url', severity: 'error', status: 'pass' },
+      { sectionId: 'expiry_note', expected: 'Ends midnight ET', actual: 'Ends midnight PT', match: 'exact', severity: 'error', status: 'fail' },
+      { sectionId: 'footer_legal', expected: '^&copy; \\d{4} Example GmbH', actual: '© 2026 BrightPath Travel GmbH', match: 'regex', severity: 'error', status: 'pass' },
+      { sectionId: 'unsubscribe_link', expected: null, actual: 'present', match: 'html', severity: 'warning', status: 'pass' },
+    ].map(decorateAssertion),
+    violations: [
+      { ruleId: 'EMAIL003', severity: 'error', message: 'Relative image src won’t resolve in a mail client.', snippet: '<img src="/assets/flash.png">' },
+      { ruleId: 'EMAIL010', severity: 'warning', message: 'Link text is a bare URL — may trigger phishing filters.', snippet: '<a href="...">https://example.com/flash</a>' },
+    ].map(decorateViolation),
+    sections: [
+      { id: 'countdown_headline', kind: 'block', attr: null, csvStatus: 'mapped' },
+      { id: 'discount_pct', kind: 'block', attr: null, csvStatus: 'mapped' },
+      { id: 'cta_url', kind: 'attr', attr: 'href', csvStatus: 'mapped' },
+      { id: 'expiry_note', kind: 'block', attr: null, csvStatus: 'mapped' },
+      { id: 'footer_legal', kind: 'block', attr: null, csvStatus: 'mapped' },
+      { id: 'unsubscribe_link', kind: 'block', attr: null, csvStatus: 'mapped' },
+    ].map(decorateSection),
+  },
+].map(r => ({
+  ...r,
+  statusLabel: STATUS_META[r.status].label,
+  statusBg: STATUS_META[r.status].bg,
+  statusFg: STATUS_META[r.status].fg,
+  isError: !!r.isError,
+  isNotError: !r.isError,
+  assertSummary: r.isError ? '—' : `${r.assertPassed} / ${r.assertTotal} passed`,
+  violationSummary: r.isError ? '—' : `${r.errCount} error${r.errCount === 1 ? '' : 's'}, ${r.warnCount} warning${r.warnCount === 1 ? '' : 's'}`,
+}));
 
-    input.addEventListener('change', e => {
-      const files = Array.from(e.target.files);
-      if (files.length) applyFiles(files, type, dz, label);
-    });
-  }
+// ─── STATE ─────────────────────────────────────────────────────────────────
 
-  function applyFiles(files, type, dz, label) {
-    if (type === 'html') {
-      htmlFiles = files;
-      const names = files.length === 1 ? files[0].name : `${files.length} files`;
-      label.innerHTML = `✓ ${escHtml(names)} <button class="dz-clear" onclick="clearFiles('html')" title="Remove">✕</button>`;
-    } else {
-      csvFile = files[0];
-      label.innerHTML = `✓ ${escHtml(files[0].name)} <button class="dz-clear" onclick="clearFiles('csv')" title="Remove">✕</button>`;
-    }
-    dz.classList.add('has-file');
-    label.classList.add('show');
-  }
+const state = {
+  view: 'runs',
+  selectedRunId: SEED_RUNS[0].id,
+  detailTab: 'assertions',
+  source: 'inbox',
+  sender: '',
+  subject: '',
+  since: '',
+  checkRunning: false,
+  pipelineStep: -1,
+  runs: SEED_RUNS,
+};
 
-  function clearFiles(type) {
-    if (type === 'html') {
-      htmlFiles = [];
-      resetDz('dzHtml', 'htmlLabel', 'inputHtml');
-    } else {
-      csvFile = null;
-      resetDz('dzCsv', 'csvLabel', 'inputCsv');
-    }
-  }
-  function resetDz(dzId, labelId, inputId) {
-    document.getElementById(dzId).classList.remove('has-file');
-    const l = document.getElementById(labelId);
-    l.innerHTML = '';
-    l.classList.remove('show');
-    document.getElementById(inputId).value = '';
-  }
+// ─── HELPERS ───────────────────────────────────────────────────────────────
 
-  setupDropZone('dzHtml', 'inputHtml', 'htmlLabel', 'html');
-  setupDropZone('dzCsv',  'inputCsv',  'csvLabel',  'csv');
+function esc(s) {
+  if (s == null) return '';
+  return String(s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
 
-  // Check for default CSV on load
-  fetch('/api/reference-locales')
-    .then(r => r.json())
-    .then(d => {
-      if (d.hasDefault) {
-        document.getElementById('csvSub').textContent =
-          `Default CSV active: ${d.locales.join(', ')} · drop file to override`;
-        document.getElementById('csvHint').innerHTML =
-          `<span style="color:var(--success)">✓ Using default <code>expected-translations.csv</code></span> &mdash; drop a new CSV to override.`;
-      }
-    })
-    .catch(() => {});
+function statusPill(run, size) {
+  const cls = size === 'sm' ? 'pill-sm' : 'pill';
+  const dotCls = size === 'sm' ? 'pill-sm-dot' : 'pill-dot';
+  return `<span class="${cls}" style="background:${esc(run.statusBg)};color:${esc(run.statusFg)}"><span class="${dotCls}"></span>${esc(run.statusLabel)}</span>`;
+}
 
-  // ── Run QA ──────────────────────────────────────────────────────────────────
-  async function runQA() {
-    // UI: loading state
-    const btn  = document.getElementById('runBtn');
-    btn.disabled = true;
-    document.getElementById('runIcon').innerHTML = '<div class="spinner"></div>';
-    document.getElementById('runText').textContent = 'Running…';
-    document.getElementById('downloadBtn').classList.add('hidden');
-    document.getElementById('statusText').textContent = '';
+function fmtDate() {
+  return new Date().toLocaleString('en-GB', {
+    day: 'numeric', month: 'short', year: 'numeric',
+    hour: '2-digit', minute: '2-digit'
+  }).replace(',', ' ·');
+}
 
-    const skipLinks = document.getElementById('skipLinks').checked;
-    setResults(`
-      <div class="card loading-state">
-        <div class="loading-spinner-lg"></div>
-        <p>Running QA checks…</p>
+// ─── VIEW: RUNS LIST ───────────────────────────────────────────────────────
+
+function renderRunsList() {
+  const rows = state.runs.map(r => `
+    <div class="runs-row" onclick="openRun('${esc(r.id)}')">
+      <div>${statusPill(r)}</div>
+      <div>
+        <div style="font:600 13px 'IBM Plex Sans',sans-serif;color:#181920">${esc(r.subject)}</div>
+        <div style="font:500 11px 'IBM Plex Mono',monospace;color:rgba(20,21,26,.45);margin-top:2px">${esc(r.sender)} · ${esc(r.createdAt)}</div>
       </div>
-    `);
+      <div style="font:500 12.5px 'IBM Plex Sans',sans-serif;color:#181920">${esc(r.assertSummary)}</div>
+      <div style="font:500 12.5px 'IBM Plex Sans',sans-serif;color:#181920">${esc(r.violationSummary)}</div>
+      <div style="font:500 12.5px 'IBM Plex Mono',monospace;color:rgba(20,21,26,.5)">${esc(r.durationLabel)}</div>
+    </div>`).join('');
 
-    try {
-      const fd = new FormData();
-      htmlFiles.forEach(f => fd.append('emailHtml', f));
-      if (csvFile)  fd.append('referenceCsv', csvFile);
-      fd.append('subjectLine',   document.getElementById('subjectLine').value.trim());
-      fd.append('threshold',     document.getElementById('threshold').value);
-      fd.append('skipLinkCheck', skipLinks);
-      fd.append('locale',        document.getElementById('localeOverride').value.trim());
-
-      const resp = await fetch('/api/run-qa', { method: 'POST', body: fd });
-      const data = await resp.json();
-      if (!resp.ok) throw new Error(data.error || 'QA check failed');
-
-      lastReport = data;
-      if (data.csvOnly) {
-        renderCsvSummary(data);
-      } else {
-        renderResults(data);
-      }
-      document.getElementById('downloadBtn').classList.remove('hidden');
-
-      const { summary: s } = data;
-      showToast('Analysis complete', 'success');
-      document.getElementById('statusText').textContent =
-        `Last run: ${new Date().toLocaleTimeString()}`;
-
-    } catch (err) {
-      setResults(`
-        <div class="card" style="border-color:#fca5a5;">
-          <p style="color:var(--danger);font-weight:700;">❌ Error: ${escHtml(err.message)}</p>
-        </div>
-      `);
-      showToast(err.message, 'error');
-    } finally {
-      btn.disabled = false;
-      document.getElementById('runIcon').textContent = '▶';
-      document.getElementById('runText').textContent = 'Run QA on Uploaded';
-    }
-  }
-
-  async function scanInbox() {
-    const btn = document.getElementById('scanBtn');
-    const text = document.getElementById('scanText');
-    const oldHtml = btn.innerHTML;
-    
-    btn.disabled = true;
-    text.textContent = 'Scanning Gmail…';
-    setResults(`
-      <div class="card loading-state">
-        <div class="loading-spinner-lg"></div>
-        <p>Connecting to Gmail and scanning recent test emails...</p>
-        <small>This may take 10-20 seconds depending on your connection.</small>
+  return `
+    <div style="display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:22px">
+      <div>
+        <div style="font:700 22px 'IBM Plex Sans',sans-serif;color:#14151a">Runs</div>
+        <div style="font:500 13px 'IBM Plex Sans',sans-serif;color:rgba(20,21,26,.5);margin-top:4px">Every check, stored locally in <span style="font-family:'IBM Plex Mono',monospace">.mailproof/mailproof.db</span></div>
       </div>
-    `);
-
-    try {
-      const resp = await fetch('/api/scan-inbox', { method: 'POST' });
-      const data = await resp.json();
-      if (!resp.ok) throw new Error(data.error || 'Gmail scan failed');
-
-      lastReport = data;
-      renderResults(data);
-      document.getElementById('downloadBtn').classList.remove('hidden');
-      showToast(`Scan complete — found ${data.results.length} emails`, 'success');
-    } catch (err) {
-      setResults(`
-        <div class="card" style="border-color:#fca5a5;">
-          <p style="color:var(--danger);font-weight:700;">❌ Gmail Scan Error: ${escHtml(err.message)}</p>
-          <p style="margin-top:10px; font-size:12px;">Make sure your <code>.env</code> file in the scanner folder has valid Gmail credentials.</p>
-        </div>
-      `);
-      showToast(err.message, 'error');
-    } finally {
-      btn.disabled = false;
-      text.textContent = 'Fetch & Scan Gmail';
-    }
-  }
-
-  function renderCsvSummary(data) {
-    const s = data.summary;
-    setResults(`
-      <div class="card">
-        <div class="card-title">📋 Reference CSV Analysis</div>
-        <div class="summary-grid">
-          <div class="stat">
-            <div class="stat-value">${s.locales.length}</div>
-            <div class="stat-label">Locales</div>
-          </div>
-          <div class="stat">
-            <div class="stat-value">${s.keysFound.length}</div>
-            <div class="stat-label">Keys</div>
-          </div>
-        </div>
-        <div class="mt-4">
-          <div class="field-label">Locales Found:</div>
-          <div class="locale-pills">
-            ${s.locales.map(l => `<span class="badge badge-lang">${escHtml(l)}</span>`).join('')}
-          </div>
-        </div>
-        <div class="mt-4">
-          <div class="field-label">Content Keys Found:</div>
-          <div class="locale-pills">
-            ${s.keysFound.map(k => `<span class="badge badge-skip">${escHtml(k)}</span>`).join('')}
-          </div>
-        </div>
-        <div class="no-ref-notice mt-4" style="background:var(--primary-light); border-color:var(--primary); color:var(--primary)">
-          💡 CSV looks valid! Upload an email HTML template to compare against these translations.
-        </div>
+      <button class="mp-btn-primary" onclick="go('new-check')">+ New check</button>
+    </div>
+    <div class="runs-table">
+      <div class="runs-header">
+        <div>Status</div><div>Message</div><div>Assertions</div><div>Violations</div><div>Duration</div>
       </div>
-    `);
-  }
+      ${rows}
+    </div>`;
+}
 
-  function setResults(html) {
-    document.getElementById('resultsSection').innerHTML = html;
-  }
+// ─── VIEW: RUN DETAIL ──────────────────────────────────────────────────────
 
-  // ── Render results ───────────────────────────────────────────────────────────
-  function renderResults(data) {
-    const { summary: s, results } = data;
-    const allPass = s.passing === s.totalFiles;
+function renderAssertions(run) {
+  const orphanBanner = run.hasOrphan ? `
+    <div style="display:flex;align-items:center;gap:8px;background:#fdf3e4;border:1px solid rgba(185,116,10,.25);border-radius:8px;padding:10px 14px;margin-bottom:14px;font:500 12.5px 'IBM Plex Sans',sans-serif;color:#7a4d08">
+      <span style="font-weight:700">ORPHAN_SECTION</span> — marker <span style="font-family:'IBM Plex Mono',monospace">promo_terms</span> found in HTML but has no row in the CSV brief.
+    </div>` : '';
 
-    // Summary card
-    let html = `
-      <div class="card">
-        <div class="card-title">📊 Summary</div>
-        <div class="summary-grid">
-          <div class="stat">
-            <div class="stat-value" style="color:${allPass ? 'var(--success)' : 'var(--danger)'}">
-              ${allPass ? '✓' : '✗'}
-            </div>
-            <div class="stat-label">Overall</div>
+  const cards = run.assertions.map(a => {
+    let detail = '';
+    if (a.showDiff) {
+      detail = `
+        <div class="diff-grid" style="margin-top:10px">
+          <div class="diff-box" style="background:#faf9f7;border:1px solid rgba(20,21,26,.08)">
+            <div class="diff-label" style="color:rgba(20,21,26,.4)">Expected</div>
+            <div class="diff-text">${esc(a.expected)}</div>
           </div>
-          <div class="stat">
-            <div class="stat-value">${s.totalFiles}</div>
-            <div class="stat-label">Files</div>
+          <div class="diff-box" style="background:${esc(a.actualBg)};border:${esc(a.actualBorder)}">
+            <div class="diff-label" style="color:${esc(a.actualLabelColor)}">${esc(a.actualLabel)}</div>
+            <div class="diff-text">${esc(a.actual)}</div>
           </div>
-          <div class="stat">
-            <div class="stat-value" style="color:var(--success)">${s.passing}</div>
-            <div class="stat-label">Passing</div>
-          </div>
-          <div class="stat">
-            <div class="stat-value" style="color:${s.totalFiles - s.passing > 0 ? 'var(--danger)' : 'var(--success)'}">
-              ${s.totalFiles - s.passing}
-            </div>
-            <div class="stat-label">Attention</div>
-          </div>
-        </div>
-        ${s.locales?.length ? `
-          <div class="locale-pills">
-            ${s.locales.map(l => `<span class="badge badge-lang">🌐 ${escHtml(l.toUpperCase())}</span>`).join('')}
-            ${!s.referenceLoaded ? '<span class="badge badge-missing">⚠ No reference CSV</span>' : ''}
-            ${s.referenceLoaded ? `<span class="badge badge-info">Threshold: ${Math.round(s.threshold * 100)}%</span>` : ''}
-          </div>
-        ` : ''}
-        ${!s.referenceLoaded ? `
-          <div class="no-ref-notice mt-4">
-            ⚠ No reference CSV loaded — content accuracy checks were skipped.
-            Upload a CSV to compare extracted content against expected translations.
-          </div>
-        ` : ''}
-      </div>
-      <div class="result-list">
-    `;
-
-    results.forEach((r, i) => { html += buildResultCard(r, i); });
-    html += '</div>';
-
-    setResults(html);
-
-    // Wire up accordion toggles
-    document.querySelectorAll('.result-header').forEach(h => {
-      h.addEventListener('click', () => {
-        h.closest('.result-card').classList.toggle('open');
-      });
-    });
-
-    // Wire up tab clicks
-    document.querySelectorAll('.tab').forEach(tab => {
-      tab.addEventListener('click', () => switchTab(tab));
-    });
-
-    // Auto-open cards that have failures
-    document.querySelectorAll('.result-card.fail').forEach(c => c.classList.add('open'));
-    // Also open first card if only one
-    if (results.length === 1) {
-      document.querySelector('.result-card')?.classList.add('open');
+        </div>`;
+    } else if (a.showMissing) {
+      detail = `<div style="font:500 12px 'IBM Plex Sans',sans-serif;color:rgba(20,21,26,.55);margin-top:10px">No marker <span style="font-family:'IBM Plex Mono',monospace">${esc(a.sectionId)}</span> found in the sent HTML — expected “<span style="font-family:'IBM Plex Mono',monospace">${esc(a.expected)}</span>”.</div>`;
     }
-  }
-
-  function buildResultCard(r, i) {
-    const { summary: s } = r;
-    const isPass  = s.overall === 'pass';
-    const locale  = r.language.detected?.toUpperCase() || '?';
-    const conf    = Math.round((r.language.confidence || 0) * 100);
-    const icon    = isPass ? '✅' : '❌';
-
-    const hasCsv  = r.contentEval.length > 0;
-    const hasLinks = r.linkResults.length > 0;
-
-    // Tab panels
-    const contentPanel  = buildContentPanel(r, i);
-    const extractedPanel = buildExtractedPanel(r, i);
-    const linksPanel    = hasLinks ? buildLinksPanel(r, i) : null;
-
+    const note = a.note ? `<div style="font:500 11.5px 'IBM Plex Sans',sans-serif;color:rgba(20,21,26,.4);margin-top:8px;font-style:italic">${esc(a.note)}</div>` : '';
     return `
-      <div class="result-card ${isPass ? 'pass' : 'fail'}" id="card-${i}">
-
-        <div class="result-header">
-          <div class="result-header-left">
-            <span class="result-icon">${icon}</span>
-            <div style="min-width:0">
-              <div class="result-name" title="${escHtml(r.filename)}">${escHtml(r.filename)}</div>
-              ${r.subject ? `<div class="result-subj" title="${escHtml(r.subject)}">📧 ${escHtml(r.subject)}</div>` : ''}
-            </div>
-          </div>
-          <div class="result-header-right">
-            <span class="badge badge-lang">🌐 ${escHtml(locale)} <span style="font-weight:400;opacity:.75">${conf}%</span></span>
-            <span class="badge ${isPass ? 'badge-pass' : 'badge-fail'}">${isPass ? '✓ PASS' : '✗ FAIL'}</span>
-            ${hasCsv ? `<span class="result-counts">Content ${s.contentPass}/${s.contentTotal}</span>` : ''}
-            ${hasLinks ? `<span class="result-counts">Links ${s.linkPass}/${s.linkTotal}</span>` : ''}
-            <span class="chevron">▼</span>
-          </div>
+      <div class="assertion-card">
+        <div style="display:flex;align-items:center;gap:10px">
+          <span style="font:600 12px 'IBM Plex Mono',monospace;color:#181920">${esc(a.sectionId)}</span>
+          <span class="badge">${esc(a.match)}</span>
+          <span class="sev-badge" style="background:${esc(a.sevBg)};color:${esc(a.sevFg)}">${esc(a.severity)}</span>
+          <div style="flex:1"></div>
+          <span class="pill-sm" style="background:${esc(a.statusBg)};color:${esc(a.statusFg)}"><span class="pill-sm-dot"></span>${esc(a.statusLabel)}</span>
         </div>
+        ${detail}${note}
+      </div>`;
+  }).join('');
 
-        <div class="result-body">
-          <div class="tab-bar">
-            <div class="tab active" data-panel="content-${i}">📝 Content</div>
-            ${hasLinks ? `<div class="tab" data-panel="links-${i}">🔗 Links (${r.linkResults.length})</div>` : ''}
-            <div class="tab" data-panel="extracted-${i}">🔬 Extracted</div>
-          </div>
-          <div id="content-${i}"   class="tab-panel active">${contentPanel}</div>
-          ${hasLinks ? `<div id="links-${i}" class="tab-panel">${linksPanel}</div>` : ''}
-          <div id="extracted-${i}" class="tab-panel">${extractedPanel}</div>
+  return `${orphanBanner}<div style="display:flex;flex-direction:column;gap:10px">${cards}</div>`;
+}
+
+function renderViolations(run) {
+  if (!run.violations.length) {
+    return `<div style="font:500 13px 'IBM Plex Sans',sans-serif;color:rgba(20,21,26,.4);padding:20px 0">No lint violations found.</div>`;
+  }
+  const cards = run.violations.map(v => {
+    const snippet = v.snippet
+      ? `<div style="background:#faf9f7;border:1px solid rgba(20,21,26,.08);border-radius:6px;padding:8px 11px;font:500 12px 'IBM Plex Mono',monospace;color:rgba(20,21,26,.65);margin-top:8px">${esc(v.snippet)}</div>`
+      : '';
+    return `
+      <div class="violation-card">
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
+          <span class="rule-badge" style="background:${esc(v.sevBg)};color:${esc(v.sevFg)}">${esc(v.ruleId)}</span>
+          <span style="font:600 10px 'IBM Plex Sans',sans-serif;text-transform:uppercase;letter-spacing:.04em;color:rgba(20,21,26,.4)">${esc(v.severity)}</span>
         </div>
+        <div style="font:500 13px/1.5 'IBM Plex Sans',sans-serif;color:#181920">${esc(v.message)}</div>
+        ${snippet}
+      </div>`;
+  }).join('');
+  return `<div style="display:flex;flex-direction:column;gap:10px">${cards}</div>`;
+}
 
+function renderScreenshots() {
+  return `
+    <div style="display:flex;gap:22px;flex-wrap:wrap;align-items:flex-start">
+      <div>
+        <div style="font:600 11.5px 'IBM Plex Sans',sans-serif;color:rgba(20,21,26,.5);margin-bottom:8px">Desktop · 1024px</div>
+        <div style="width:620px;max-width:70vw;border:1px solid rgba(20,21,26,.1);border-radius:10px;overflow:hidden;box-shadow:0 1px 4px rgba(20,21,26,.06);background:#f0eff0;min-height:200px;display:flex;align-items:center;justify-content:center">
+          <div style="font:500 13px 'IBM Plex Sans',sans-serif;color:rgba(20,21,26,.3);padding:40px">Screenshots not available in prototype</div>
+        </div>
       </div>
-    `;
-  }
-
-  function switchTab(tabEl) {
-    const bar     = tabEl.closest('.tab-bar');
-    const body    = bar.closest('.result-body');
-    const panelId = tabEl.dataset.panel;
-
-    // Deactivate all tabs + panels in this card
-    bar.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
-    body.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
-
-    tabEl.classList.add('active');
-    document.getElementById(panelId).classList.add('active');
-  }
-
-  // ── Content panel ───────────────────────────────────────────────────────────
-  function buildContentPanel(r) {
-    if (!r.contentEval.length) {
-      return `<p style="color:var(--text-3);font-size:13px;">
-        No reference CSV loaded — upload a translations CSV to enable content accuracy checks.
-      </p>`;
-    }
-
-    const rows = r.contentEval.map(item => {
-      const simPct  = Math.round(item.similarity * 100);
-      const fillCls = simPct >= 85 ? 'high' : simPct >= 60 ? 'medium' : 'low';
-
-      const badge = {
-        pass:    '<span class="badge badge-pass">✓ PASS</span>',
-        fail:    '<span class="badge badge-fail">✗ FAIL</span>',
-        missing: '<span class="badge badge-missing">? MISSING</span>',
-        skip:    '<span class="badge badge-skip">○ SKIP</span>',
-      }[item.status] || '';
-
-      const simCell = item.similarity > 0
-        ? `<div class="sim-wrap">
-             <div class="sim-track"><div class="sim-fill ${fillCls}" style="width:${simPct}%"></div></div>
-             <span class="sim-label" style="color:${simPct >= 85 ? 'var(--success)' : simPct >= 60 ? 'var(--warn)' : 'var(--danger)'}">${simPct}%</span>
-           </div>`
-        : `<span style="color:var(--text-3);font-size:12px;">${escHtml(item.reason || '—')}</span>`;
-
-      const showDiff = (item.status === 'fail' || item.status === 'missing') &&
-                        (item.expected || item.extracted);
-
-      return `
-        <tr>
-          <td><code>${escHtml(item.key)}</code></td>
-          <td>${badge}</td>
-          <td>${simCell}</td>
-        </tr>
-        ${showDiff ? `
-          <tr class="diff-row">
-            <td colspan="3">
-              <div class="diff-group">
-                ${item.expected ? `
-                  <div class="diff-block diff-expected">
-                    <span class="diff-kw">Expected</span>${escHtml(item.expected)}
-                  </div>` : ''}
-                ${item.extracted ? `
-                  <div class="diff-block diff-got">
-                    <span class="diff-kw">Got</span>${escHtml(item.extracted)}
-                  </div>` : ''}
-              </div>
-            </td>
-          </tr>` : ''}
-      `;
-    }).join('');
-
-    // Summary line
-    const pass    = r.contentEval.filter(x => x.status === 'pass').length;
-    const fail    = r.contentEval.filter(x => x.status === 'fail').length;
-    const missing = r.contentEval.filter(x => x.status === 'missing').length;
-    const skip    = r.contentEval.filter(x => x.status === 'skip').length;
-
-    return `
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
-        ${pass    ? `<span class="badge badge-pass">✓ ${pass} passed</span>` : ''}
-        ${fail    ? `<span class="badge badge-fail">✗ ${fail} failed</span>` : ''}
-        ${missing ? `<span class="badge badge-missing">? ${missing} missing</span>` : ''}
-        ${skip    ? `<span class="badge badge-skip">○ ${skip} skipped</span>` : ''}
+      <div>
+        <div style="font:600 11.5px 'IBM Plex Sans',sans-serif;color:rgba(20,21,26,.5);margin-bottom:8px">Mobile · 375px</div>
+        <div style="width:375px;border:1px solid rgba(20,21,26,.1);border-radius:10px;overflow:hidden;box-shadow:0 1px 4px rgba(20,21,26,.06);background:#f0eff0;min-height:200px;display:flex;align-items:center;justify-content:center">
+          <div style="font:500 13px 'IBM Plex Sans',sans-serif;color:rgba(20,21,26,.3);padding:40px;text-align:center">Screenshots not available</div>
+        </div>
       </div>
-      <table class="qa-table">
-        <thead>
-          <tr>
-            <th style="width:160px;">Field</th>
-            <th style="width:100px;">Status</th>
-            <th>Match</th>
-          </tr>
-        </thead>
-        <tbody>${rows}</tbody>
-      </table>
-    `;
+    </div>`;
+}
+
+function renderSectionsTab(run) {
+  if (!run.sections || !run.sections.length) {
+    return `<div style="font:500 13px 'IBM Plex Sans',sans-serif;color:rgba(20,21,26,.4);padding:20px 0">No sections data available for this run.</div>`;
+  }
+  const rows = run.sections.map(s => `
+    <div class="sections-row">
+      <div style="font:600 12px 'IBM Plex Mono',monospace;color:#181920">${esc(s.id)}</div>
+      <div style="font:500 12px 'IBM Plex Sans',sans-serif;color:rgba(20,21,26,.6)">${esc(s.kind)}</div>
+      <div style="font:500 12px 'IBM Plex Mono',monospace;color:rgba(20,21,26,.5)">${esc(s.attr)}</div>
+      <div><span class="match-pill" style="background:${esc(s.matchBg)};color:${esc(s.matchFg)}">${esc(s.matchLabel)}</span></div>
+    </div>`).join('');
+  return `
+    <div class="sections-table">
+      <div class="sections-header"><div>Marker id</div><div>Kind</div><div>Attribute</div><div>CSV match</div></div>
+      ${rows}
+    </div>`;
+}
+
+function renderDetail() {
+  const run = state.runs.find(r => r.id === state.selectedRunId) || state.runs[0];
+  const backLink = `<div style="margin-bottom:6px"><a href="#" onclick="backToRuns(event);return false" style="font:600 12px 'IBM Plex Sans',sans-serif;color:rgba(20,21,26,.5)">← Runs</a></div>`;
+  const heading = `
+    <div style="display:flex;align-items:center;gap:12px;margin-top:10px;margin-bottom:4px">
+      ${statusPill(run)}
+      <div style="font:700 19px 'IBM Plex Sans',sans-serif;color:#14151a">${esc(run.subject)}</div>
+    </div>
+    <div style="font:500 12px 'IBM Plex Mono',monospace;color:rgba(20,21,26,.45);margin-bottom:20px">run ${esc(run.shortId)} · ${esc(run.createdAt)} · ${esc(run.durationLabel)}</div>`;
+
+  if (run.isError) {
+    return `
+      ${backLink}${heading}
+      <div style="background:#fff;border:1px solid rgba(20,21,26,.08);border-radius:10px;padding:28px;max-width:640px">
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
+          <span style="width:28px;height:28px;border-radius:8px;background:#fdeceb;color:#d1453d;display:flex;align-items:center;justify-content:center;font:700 14px 'IBM Plex Sans',sans-serif">!</span>
+          <div style="font:700 15px 'IBM Plex Sans',sans-serif;color:#181920">Run failed before checks could start</div>
+        </div>
+        <div style="font:500 13px/1.6 'IBM Plex Sans',sans-serif;color:rgba(20,21,26,.65);margin-bottom:16px">${esc(run.errorMessage)}</div>
+        <div style="background:#faf9f7;border:1px solid rgba(20,21,26,.08);border-radius:8px;padding:14px 16px;font:500 12px/1.7 'IBM Plex Mono',monospace;color:rgba(20,21,26,.6);margin-bottom:18px">
+          sender: ${esc(run.sender)}<br>subject contains: &quot;${esc(run.subjectFilter || '')}&quot;<br>since: ${esc(run.sinceFilter || '')}<br>exit code: 2
+        </div>
+        <div style="display:flex;gap:10px">
+          <button class="mp-btn-primary" onclick="go('new-check')">Edit filters &amp; retry</button>
+          <button class="mp-btn-ghost" onclick="backToRuns(event)">Back to runs</button>
+        </div>
+      </div>`;
   }
 
-  // ── Links panel ─────────────────────────────────────────────────────────────
-  function buildLinksPanel(r) {
-    if (!r.linkResults.length) {
-      return '<p style="color:var(--text-3);font-size:13px;">No links found or link check was skipped.</p>';
-    }
+  const metaCards = [
+    { label: 'Sender', value: run.sender },
+    { label: 'CSV brief', value: run.csvPath },
+    { label: 'CSV sha256', value: run.csvSha },
+    { label: 'Source', value: 'IMAP · INBOX' },
+  ].map(c => `
+    <div class="meta-card">
+      <div class="meta-label">${esc(c.label)}</div>
+      <div class="meta-value" title="${esc(c.value)}">${esc(c.value)}</div>
+    </div>`).join('');
 
-    const rows = r.linkResults.map(l => {
-      const ok     = l.ok;
-      const status = l.error ? l.error : (l.status || '—');
-      const urlShort = l.url.length > 75 ? l.url.slice(0, 72) + '…' : l.url;
+  const TABS = [
+    { id: 'assertions', label: 'Assertions' },
+    { id: 'violations', label: 'Lint violations' },
+    { id: 'screenshots', label: 'Screenshots' },
+    { id: 'sections', label: 'Sections' },
+  ];
+  const tabsHtml = TABS.map(t => {
+    const cls = t.id === state.detailTab ? 'mp-tabbtn tab-active' : 'mp-tabbtn tab-idle';
+    return `<button class="${cls}" onclick="setTab('${t.id}')">${esc(t.label)}</button>`;
+  }).join('');
 
-      return `
-        <tr>
-          <td style="width:28px;"><span class="${ok ? 'link-ok' : 'link-fail'}">${ok ? '✓' : '✗'}</span></td>
-          <td style="width:72px; font-size:12px; font-weight:700; color:${ok ? 'var(--success)' : 'var(--danger)'};">${escHtml(String(status))}</td>
-          <td><a class="link-url" href="${escHtml(l.url)}" target="_blank" rel="noopener" title="${escHtml(l.url)}">${escHtml(urlShort)}</a></td>
-          <td style="font-size:12px;color:var(--text-3);">${escHtml(l.linkText || '—')}</td>
-          <td style="font-size:11px;color:var(--text-3);">${l.note ? escHtml(l.note) : (l.finalUrl ? `→ ${escHtml(l.finalUrl.slice(0, 60))}` : '')}</td>
-        </tr>
-      `;
-    }).join('');
+  let tabContent = '';
+  if (state.detailTab === 'assertions') tabContent = renderAssertions(run);
+  else if (state.detailTab === 'violations') tabContent = renderViolations(run);
+  else if (state.detailTab === 'screenshots') tabContent = renderScreenshots();
+  else if (state.detailTab === 'sections') tabContent = renderSectionsTab(run);
 
-    const ok   = r.linkResults.filter(l => l.ok).length;
-    const fail = r.linkResults.length - ok;
+  return `
+    ${backLink}${heading}
+    <div class="meta-grid">${metaCards}</div>
+    <div class="tabs-bar">${tabsHtml}</div>
+    ${tabContent}`;
+}
 
+// ─── VIEW: NEW CHECK ───────────────────────────────────────────────────────
+
+function renderPipelineStages() {
+  return PIPELINE_LABELS.map((label, i) => {
+    const done = state.pipelineStep > i;
+    const active = state.pipelineStep === i;
+    const color = done ? '#181920' : (active ? '#4f5bd5' : 'rgba(20,21,26,.35)');
+    const bg = done ? '#eafaf3' : (active ? '#e7e9fc' : 'rgba(20,21,26,.06)');
+    const fg = done ? '#12876a' : '#4f5bd5';
+    const icon = done ? '✓' : (active ? '…' : '');
     return `
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
-        ${ok   ? `<span class="badge badge-pass">✓ ${ok} ok</span>` : ''}
-        ${fail ? `<span class="badge badge-fail">✗ ${fail} broken</span>` : ''}
+      <div class="pipeline-item" style="color:${color}">
+        <span class="pipeline-icon" style="background:${bg};color:${fg}">${icon}</span>
+        ${esc(label)}
+      </div>`;
+  }).join('');
+}
+
+function renderNewCheck() {
+  const inboxFields = state.source === 'inbox' ? `
+    <div style="display:flex;flex-direction:column;gap:14px">
+      <div>
+        <div style="font:600 12px 'IBM Plex Sans',sans-serif;color:#181920;margin-bottom:6px">Sender <span style="color:rgba(20,21,26,.4);font-weight:500">required</span></div>
+        <input class="mp-input" id="inp-sender" placeholder="noreply@brightpath-travel.com" value="${esc(state.sender)}" oninput="state.sender=this.value">
       </div>
-      <table class="qa-table">
-        <thead>
-          <tr>
-            <th></th>
-            <th>Status</th>
-            <th>URL</th>
-            <th>Link Text</th>
-            <th>Note</th>
-          </tr>
-        </thead>
-        <tbody>${rows}</tbody>
-      </table>
-    `;
+      <div style="display:flex;gap:12px">
+        <div style="flex:1">
+          <div style="font:600 12px 'IBM Plex Sans',sans-serif;color:#181920;margin-bottom:6px">Subject contains</div>
+          <input class="mp-input" id="inp-subject" placeholder="Summer Sale" value="${esc(state.subject)}" oninput="state.subject=this.value">
+        </div>
+        <div style="flex:1">
+          <div style="font:600 12px 'IBM Plex Sans',sans-serif;color:#181920;margin-bottom:6px">Since</div>
+          <input class="mp-input" id="inp-since" placeholder="2026-07-01" value="${esc(state.since)}" oninput="state.since=this.value">
+        </div>
+      </div>
+    </div>` : `
+    <div>
+      <div style="font:600 12px 'IBM Plex Sans',sans-serif;color:#181920;margin-bottom:6px">HTML file path</div>
+      <input class="mp-input" placeholder="fixtures/summer-sale.html">
+    </div>`;
+
+  const pipeline = state.checkRunning ? `
+    <div style="margin-top:6px;padding-top:16px;border-top:1px solid rgba(20,21,26,.08);display:flex;flex-direction:column;gap:8px">
+      ${renderPipelineStages()}
+    </div>` : '';
+
+  return `
+    <div style="font:700 22px 'IBM Plex Sans',sans-serif;color:#14151a;margin-bottom:4px">New check</div>
+    <div style="font:500 13px 'IBM Plex Sans',sans-serif;color:rgba(20,21,26,.5);margin-bottom:22px">Runs the full pipeline: ingest → fetch → parse → verify → lint → render → store</div>
+    <div style="background:#fff;border:1px solid rgba(20,21,26,.08);border-radius:10px;padding:24px;max-width:560px;display:flex;flex-direction:column;gap:16px">
+      <div>
+        <div style="font:600 12px 'IBM Plex Sans',sans-serif;color:#181920;margin-bottom:6px">CSV brief</div>
+        <input class="mp-input" value="briefs/summer-sale.csv" readonly>
+      </div>
+      <div style="display:flex;gap:16px;font:500 12.5px 'IBM Plex Sans',sans-serif;color:#181920">
+        <label style="display:flex;align-items:center;gap:6px;cursor:pointer">
+          <input type="radio" name="mp-source" ${state.source === 'inbox' ? 'checked' : ''} onchange="setSource('inbox')"> Connected inbox (IMAP)
+        </label>
+        <label style="display:flex;align-items:center;gap:6px;cursor:pointer">
+          <input type="radio" name="mp-source" ${state.source === 'file' ? 'checked' : ''} onchange="setSource('file')"> Local HTML file
+        </label>
+      </div>
+      ${inboxFields}
+      <div style="display:flex;align-items:center;gap:12px;margin-top:6px">
+        <button class="mp-btn-primary" ${state.checkRunning ? 'disabled style="opacity:.85"' : ''} onclick="startCheck()">${state.checkRunning ? 'Running…' : 'Run check'}</button>
+        <span style="font:500 11.5px 'IBM Plex Mono',monospace;color:rgba(20,21,26,.4)">mailproof check --csv briefs/summer-sale.csv</span>
+      </div>
+      ${pipeline}
+    </div>`;
+}
+
+// ─── VIEW: SECTIONS INSPECTOR ──────────────────────────────────────────────
+
+function renderSectionsInspector() {
+  const run = state.runs.find(r => r.id === state.selectedRunId) || state.runs[0];
+  const sections = (run && run.sections && run.sections.length) ? run.sections : SEED_RUNS[0].sections;
+
+  const blockCount = sections.filter(s => s.kind === 'block').length;
+  const attrCount = sections.filter(s => s.kind === 'attr').length;
+  const orphanCount = sections.filter(s => s.csvStatus === 'orphan').length;
+
+  const orphanCard = orphanCount > 0 ? `
+    <div class="stat-card" style="background:#fdf3e4;border-color:rgba(185,116,10,.25)">
+      <div class="stat-num" style="color:#7a4d08">${orphanCount}</div>
+      <div class="stat-label" style="color:#7a4d08">orphan (no CSV row)</div>
+    </div>` : '';
+
+  const rows = sections.map(s => `
+    <div class="sections-row">
+      <div style="font:600 12px 'IBM Plex Mono',monospace;color:#181920">${esc(s.id)}</div>
+      <div style="font:500 12px 'IBM Plex Sans',sans-serif;color:rgba(20,21,26,.6)">${esc(s.kind)}</div>
+      <div style="font:500 12px 'IBM Plex Mono',monospace;color:rgba(20,21,26,.5)">${esc(s.attr)}</div>
+      <div><span class="match-pill" style="background:${esc(s.matchBg)};color:${esc(s.matchFg)}">${esc(s.matchLabel)}</span></div>
+    </div>`).join('');
+
+  return `
+    <div style="font:700 22px 'IBM Plex Sans',sans-serif;color:#14151a;margin-bottom:4px">Sections inspector</div>
+    <div style="font:500 13px 'IBM Plex Sans',sans-serif;color:rgba(20,21,26,.5);margin-bottom:20px">See every <span style="font-family:'IBM Plex Mono',monospace">mp:start</span>/<span style="font-family:'IBM Plex Mono',monospace">mp:attr</span> marker in a template — helps authors check coverage before a run.</div>
+    <div style="display:flex;gap:10px;margin-bottom:18px;max-width:640px">
+      <input class="mp-input" value="fixtures/summer-sale.html" readonly>
+      <button class="mp-btn-ghost" style="flex:none">Inspect</button>
+    </div>
+    <div style="display:flex;gap:12px;margin-bottom:18px">
+      <div class="stat-card">
+        <div class="stat-num">${sections.length}</div>
+        <div class="stat-label">sections found</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-num">${blockCount} / ${attrCount}</div>
+        <div class="stat-label">block / attr</div>
+      </div>
+      ${orphanCard}
+    </div>
+    <div class="sections-table">
+      <div class="sections-header"><div>Marker id</div><div>Kind</div><div>Attribute</div><div>CSV match</div></div>
+      ${rows}
+    </div>`;
+}
+
+// ─── RENDER ────────────────────────────────────────────────────────────────
+
+function render() {
+  const main = document.getElementById('main');
+  if (!main) return;
+
+  if (state.view === 'runs') main.innerHTML = renderRunsList();
+  else if (state.view === 'detail') main.innerHTML = renderDetail();
+  else if (state.view === 'new-check') main.innerHTML = renderNewCheck();
+  else if (state.view === 'sections') main.innerHTML = renderSectionsInspector();
+
+  const isRuns = state.view === 'runs' || state.view === 'detail';
+  document.getElementById('nav-runs').className = 'mp-navbtn ' + (isRuns ? 'nav-active' : 'nav-idle');
+  document.getElementById('nav-newcheck').className = 'mp-navbtn ' + (state.view === 'new-check' ? 'nav-active' : 'nav-idle');
+  document.getElementById('nav-sections').className = 'mp-navbtn ' + (state.view === 'sections' ? 'nav-active' : 'nav-idle');
+}
+
+// ─── ACTIONS ───────────────────────────────────────────────────────────────
+
+function go(view) { state.view = view; render(); }
+
+function openRun(id) {
+  state.selectedRunId = id;
+  state.view = 'detail';
+  state.detailTab = 'assertions';
+  render();
+}
+
+function backToRuns(e) {
+  if (e && e.preventDefault) e.preventDefault();
+  state.view = 'runs';
+  render();
+}
+
+function setTab(id) { state.detailTab = id; render(); }
+
+function setSource(s) { state.source = s; render(); }
+
+function startCheck() {
+  if (state.checkRunning) return;
+  // Capture input values before re-render wipes them
+  const sender = document.getElementById('inp-sender')?.value ?? state.sender;
+  const subject = document.getElementById('inp-subject')?.value ?? state.subject;
+  const since = document.getElementById('inp-since')?.value ?? state.since;
+  state.sender = sender;
+  state.subject = subject;
+  state.since = since;
+  state.checkRunning = true;
+  state.pipelineStep = 0;
+  render();
+
+  if (state.source === 'inbox') {
+    runInboxScan(sender, subject, since);
+  } else {
+    runPipelineAnimation(() => {
+      state.checkRunning = false;
+      state.pipelineStep = -1;
+      state.view = 'detail';
+      state.selectedRunId = state.runs[0].id;
+      state.detailTab = 'assertions';
+      render();
+    });
   }
+}
 
-  // ── Extracted content panel ──────────────────────────────────────────────────
-  function buildExtractedPanel(r) {
-    const ec = r.extractedContent;
-    const fields = [
-      { key: 'Subject Line',     val: ec.subject_line },
-      { key: 'H1 / Headline',    val: ec.h1_text },
-      { key: 'CTA (Primary)',    val: ec.cta_primary_label },
-      { key: 'Hero Image Alt',   val: ec.heroimg_alt },
-      { key: 'Hero Image Src',   val: ec.heroimg_src, trunc: 120 },
-      { key: 'Paragraph Text',   val: ec.paragraph_text1, wrap: true },
-      { key: 'Footer',           val: ec.footer_text },
-    ].filter(f => f.val);
+function runPipelineAnimation(onDone) {
+  const tick = (i) => {
+    if (i >= PIPELINE_LABELS.length) { setTimeout(onDone, 350); return; }
+    state.pipelineStep = i;
+    render();
+    setTimeout(() => tick(i + 1), 260);
+  };
+  tick(0);
+}
 
-    if (!fields.length) {
-      return '<p style="color:var(--text-3);font-size:13px;">No content could be extracted from this template.</p>';
-    }
+async function runInboxScan(sender, subject, since) {
+  let step = 0;
+  const adv = setInterval(() => {
+    if (step < 3) { state.pipelineStep = step++; render(); }
+  }, 300);
 
-    const rows = fields.map(f => {
-      const display = f.trunc && f.val.length > f.trunc
-        ? escHtml(f.val.slice(0, f.trunc)) + '<span style="color:var(--text-3)">…</span>'
-        : escHtml(f.val);
-      return `
-        <tr>
-          <td class="field-key">${escHtml(f.key)}</td>
-          <td class="field-val" ${f.wrap ? 'style="white-space:pre-wrap"' : ''}>${display}</td>
-        </tr>
-      `;
-    }).join('');
+  try {
+    const resp = await fetch('/api/scan-inbox', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sender, subject, since }),
+    });
+    clearInterval(adv);
+    state.pipelineStep = 3;
+    render();
 
-    const ctaRows = (r.allCtas || []).length ? `
-      <tr>
-        <td class="field-key">All CTAs (${r.allCtas.length})</td>
-        <td class="field-val">
-          ${r.allCtas.map((c, i) =>
-            `<span class="badge ${i === 0 ? 'badge-lang' : 'badge-skip'}" style="margin:2px 4px 2px 0">
-              ${i === 0 ? '★ ' : ''}${escHtml(c.text)}
-            </span>`
-          ).join('')}
-        </td>
-      </tr>
-    ` : '';
+    const data = await resp.json();
+    if (!resp.ok || !data.success) throw new Error(data.error || 'Scan failed');
 
-    return `
-      <table class="extract-table">
-        <tbody>
-          ${rows}
-          ${ctaRows}
-        </tbody>
-      </table>
-    `;
+    runPipelineAnimation(() => {
+      const newRun = mapScanResultToRun(data);
+      state.runs = [newRun, ...state.runs];
+      state.checkRunning = false;
+      state.pipelineStep = -1;
+      state.view = 'detail';
+      state.selectedRunId = newRun.id;
+      state.detailTab = 'assertions';
+      render();
+    });
+  } catch (err) {
+    clearInterval(adv);
+    const id = 'err-' + Date.now();
+    const errRun = {
+      id, shortId: id.slice(-8), status: 'error',
+      statusLabel: STATUS_META.error.label, statusBg: STATUS_META.error.bg, statusFg: STATUS_META.error.fg,
+      createdAt: fmtDate(), durationLabel: '—',
+      sender: sender || '(unknown)', subject: '(no message found)',
+      subjectFilter: subject, sinceFilter: since,
+      csvPath: 'briefs/summer-sale.csv', csvSha: '—',
+      assertTotal: 0, assertPassed: 0, errCount: 0, warnCount: 0,
+      isError: true, isNotError: false,
+      errorMessage: err.message,
+      assertSummary: '—', violationSummary: '—',
+      assertions: [], violations: [], sections: [],
+    };
+    state.runs = [errRun, ...state.runs];
+    state.checkRunning = false;
+    state.pipelineStep = -1;
+    state.view = 'detail';
+    state.selectedRunId = id;
+    state.detailTab = 'assertions';
+    render();
   }
+}
 
-  // ── Download report ──────────────────────────────────────────────────────────
-  function downloadReport() {
-    if (!lastReport) return;
-    const ts   = new Date().toISOString().slice(0, 19).replace(/[:.]/g, '-');
-    const blob = new Blob([JSON.stringify(lastReport, null, 2)], { type: 'application/json' });
-    const url  = URL.createObjectURL(blob);
-    const a    = Object.assign(document.createElement('a'), { href: url, download: `qa-report-${ts}.json` });
-    a.click();
-    URL.revokeObjectURL(url);
-  }
+function mapScanResultToRun(data) {
+  const emails = data.emails || data.results || [];
+  const first = emails[0] || {};
+  const summary = first.summary || {};
+  const assertPassed = summary.contentPass || 0;
+  const assertTotal = summary.contentTotal || 0;
+  const status = summary.overall === 'pass' ? 'passed' : 'failed';
+  const sm = STATUS_META[status];
 
-  // ── Helpers ──────────────────────────────────────────────────────────────────
-  function escHtml(str) {
-    if (str == null) return '';
-    return String(str)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
-  }
+  const assertions = (first.contentEval || []).map(e => {
+    const aStatus = e.status === 'pass' ? 'pass' : (e.status === 'missing' ? 'missing_section' : 'fail');
+    return decorateAssertion({ sectionId: e.key, expected: e.expected || '', actual: e.extracted || '', match: 'normalized', severity: 'error', status: aStatus, note: e.reason || null });
+  });
+  const violations = (first.linkResults || []).filter(l => !l.ok).map(l =>
+    decorateViolation({ ruleId: 'LINK' + (l.status || '0'), severity: 'error', message: `Link check failed: ${l.url} — ${l.error || l.status}`, snippet: null })
+  );
 
-  function showToast(msg, type = 'success') {
-    const el = document.getElementById('toast');
-    el.textContent = msg;
-    el.className = `toast ${type} show`;
-    clearTimeout(el._timer);
-    el._timer = setTimeout(() => el.classList.remove('show'), 3600);
-  }
+  const id = 'live-' + Date.now();
+  return {
+    id, shortId: id.slice(-8), status,
+    statusLabel: sm.label, statusBg: sm.bg, statusFg: sm.fg,
+    createdAt: fmtDate(), durationLabel: '—',
+    sender: first.from || first.sender || '(inbox)', subject: first.subject || '(inbox scan)',
+    csvPath: 'briefs/summer-sale.csv', csvSha: '—',
+    assertTotal, assertPassed, errCount: assertions.filter(a => a.status === 'fail').length, warnCount: violations.filter(v => v.severity === 'warning').length,
+    hasAnnotations: false, hasOrphan: false, isError: false, isNotError: true,
+    assertSummary: `${assertPassed} / ${assertTotal} passed`,
+    violationSummary: `${violations.filter(v=>v.severity==='error').length} errors, ${violations.filter(v=>v.severity==='warning').length} warnings`,
+    assertions, violations, sections: [],
+  };
+}
+
+// ─── BOOT ──────────────────────────────────────────────────────────────────
+render();
 </script>
-
 </body>
 </html>
